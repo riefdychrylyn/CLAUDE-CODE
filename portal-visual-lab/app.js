@@ -26,6 +26,7 @@ function compFromPreset(p) {
     name: p.name === 'Blank' ? 'Untitled look' : p.name,
     master: { values: { ...(p.master || {}) }, expose: {} },
     custom: {},
+    images: [],
     layers: p.layers.map((l) => makeLayer(l.module, l, { custom: {} })),
   };
 }
@@ -37,6 +38,7 @@ function makeLayer(module, from = {}, c) {
     module,
     enabled: from.enabled !== false,
     blend: BLENDS[from.blend] ? from.blend : m.blend,
+    image: Math.min(4, Math.max(1, from.image | 0 || 1)),
     values: JSON.parse(JSON.stringify(from.values || {})),
     expose: { ...(from.expose || {}) },
   };
@@ -48,6 +50,8 @@ function sanitize(c) {
   c.master.values = c.master.values || {};
   c.master.expose = c.master.expose || {};
   c.custom = c.custom && typeof c.custom === 'object' ? c.custom : {};
+  const okImg = (im) => im && typeof im.url === 'string' && im.url.startsWith('data:image/') && im.w > 0 && im.h > 0;
+  c.images = [0, 1, 2, 3].map((i) => (Array.isArray(c.images) && okImg(c.images[i]) ? c.images[i] : null));
   c.layers = c.layers.filter((l) => getModule(l.module, c)).map((l) => makeLayer(l.module, l, c));
   c.name = c.name || 'Untitled look';
   return c;
@@ -262,7 +266,11 @@ function compile() {
 }
 
 function structureSignature() {
-  return JSON.stringify([comp.layers.map((l) => [l.module, l.enabled, l.blend]), comp.custom]);
+  return JSON.stringify([
+    comp.layers.map((l) => [l.module, l.enabled, l.blend, l.image]),
+    comp.custom,
+    (comp.images || []).map((im) => (im ? [im.w, im.h] : 0)),
+  ]);
 }
 
 function liveValues() {
@@ -276,8 +284,9 @@ function liveValues() {
 }
 
 function sizeCanvas() {
-  const w = Math.max(16, Math.round(view.w * view.quality));
-  const hh = Math.max(16, Math.round(view.h * view.quality));
+  const qual = rec.on ? 1 : view.quality;
+  const w = Math.max(16, Math.round(view.w * qual));
+  const hh = Math.max(16, Math.round(view.h * qual));
   if (canvas.width !== w || canvas.height !== hh) {
     canvas.width = w;
     canvas.height = hh;
@@ -306,6 +315,7 @@ function frame(now) {
     compile();
   }
   updateAudio(dt, now / 1000);
+  syncTextures();
   sizeCanvas();
   const time = paused ? pausedAt : (now - t0) / 1000;
   renderer.draw(time, dt, liveValues());
@@ -318,6 +328,114 @@ function frame(now) {
     fpsN = 0;
   }
   requestAnimationFrame(frame);
+}
+
+// ---------- images (source pictures that blocks can animate) ----------
+
+const imgEls = new Map(); // data URL -> loaded <img>
+
+function syncTextures() {
+  for (let s = 1; s <= 4; s++) {
+    const im = comp.images && comp.images[s - 1];
+    if (!im) {
+      renderer.setImage('image' + s, null);
+      continue;
+    }
+    let el = imgEls.get(im.url);
+    if (!el) {
+      el = new Image();
+      el.src = im.url;
+      imgEls.set(im.url, el);
+    }
+    if (el.complete && el.naturalWidth) renderer.setImage('image' + s, el, im.url);
+  }
+}
+
+// Shrink, detect transparency and the background colour (from the corners).
+async function prepareImage(file, maxEdge = 1280) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, maxEdge / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(bmp.width * k));
+  c.height = Math.max(1, Math.round(bmp.height * k));
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(bmp, 0, 0, c.width, c.height);
+  const px = g.getImageData(0, 0, c.width, c.height).data;
+  let alpha = false;
+  for (let i = 3; i < px.length; i += 4 * 37) if (px[i] < 245) { alpha = true; break; }
+  const patch = Math.max(2, Math.round(Math.min(c.width, c.height) * 0.04));
+  const corners = [[0, 0], [c.width - patch, 0], [0, c.height - patch], [c.width - patch, c.height - patch]].map(([x0, y0]) => {
+    const d = g.getImageData(x0, y0, patch, patch).data;
+    const sum = [0, 0, 0];
+    for (let i = 0; i < d.length; i += 4) { sum[0] += d[i]; sum[1] += d[i + 1]; sum[2] += d[i + 2]; }
+    const n = d.length / 4;
+    return sum.map((v) => v / n / 255);
+  });
+  const bg = [0, 1, 2].map((ch) => corners.reduce((a, cc) => a + cc[ch], 0) / 4);
+  const spread = Math.max(...corners.map((cc) => Math.hypot(cc[0] - bg[0], cc[1] - bg[1], cc[2] - bg[2])));
+  const url = alpha ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.9);
+  return {
+    url, w: c.width, h: c.height, alpha,
+    bg: bg.map((v) => +v.toFixed(3)),
+    plainBg: !alpha && spread < 0.12, // corners agree, so the background can probably be keyed out
+    name: (file.name || 'image').replace(/\.[^.]+$/, '').slice(0, 40),
+  };
+}
+
+// Put an image in a slot (or the first free one / one no layer uses). Returns the slot number or 0.
+function placeImage(im, slot) {
+  if (!slot) {
+    const free = comp.images.findIndex((x) => !x);
+    const unused = [0, 1, 2, 3].find((i) => !comp.layers.some((l) => l.enabled && l.image === i + 1 && getModule(l.module).code.includes('$SRC')));
+    slot = (free >= 0 ? free : unused === undefined ? -1 : unused) + 1;
+  }
+  if (!slot) return 0;
+  comp.images[slot - 1] = im;
+  renderImages();
+  save();
+  return slot;
+}
+
+async function addImageFile(file, slot) {
+  if (!file || !file.type.startsWith('image/')) return 0;
+  try {
+    return placeImage(await prepareImage(file), slot);
+  } catch (e) {
+    toast('Could not read that image');
+    return 0;
+  }
+}
+
+function renderImages() {
+  const box = $('#imageSlots');
+  if (!box) return;
+  box.innerHTML = '';
+  for (let s = 1; s <= 4; s++) {
+    const im = comp.images[s - 1];
+    const pick = () => {
+      const f = h('input', { type: 'file', accept: 'image/*' });
+      f.onchange = async () => {
+        const n = await addImageFile(f.files[0], s);
+        if (n && !im) addImageLayer(n);
+      };
+      f.click();
+    };
+    box.append(h('div', { class: 'slot' + (im ? ' full' : ''), title: im ? `Image ${s}: ${im.name} (click to replace)` : `Load image ${s}` },
+      im ? h('img', { src: im.url, alt: im.name, onclick: pick }) : h('button', { onclick: pick }, '+'),
+      h('span', {}, String(s)),
+      im ? h('button', { class: 'x', title: 'Remove', onclick: () => { comp.images[s - 1] = null; renderImages(); renderInspector(); save(); } }, '✕') : null));
+  }
+}
+
+// New Image layer for a slot, set up to cut out a plain background.
+function addImageLayer(slot) {
+  if (comp.layers.length >= 8) return;
+  const im = comp.images[slot - 1];
+  const l = makeLayer('image', { image: slot, values: im && im.plainBg ? { keyOn: true, keyCol: im.bg } : {} });
+  comp.layers.push(l);
+  selected = l.uid;
+  renderAll();
+  save();
 }
 
 // ---------- UI: params ----------
@@ -417,6 +535,10 @@ function renderInspector() {
         h('div', { class: 'insp-title' }, m.name),
         h('div', { class: 'insp-desc' }, m.desc)),
       h('label', { class: 'blend' }, 'Blend', blendSel)),
+    m.code.includes('$SRC') ? h('label', { class: 'imgsel' }, 'Source image',
+      h('select', { onchange: (e) => { layer.image = +e.target.value; save(); } },
+        ...[1, 2, 3, 4].map((s) => h('option', { value: s, selected: s === layer.image },
+          `Image ${s}${comp.images[s - 1] ? ': ' + comp.images[s - 1].name : ' (empty)'}`)))) : null,
     group('Look', m.params.map((p) => paramRow(p, layer.values, layer.expose))),
     group('Layer', LAYER_PARAMS.filter((p) => p.group === 'layer').map((p) => paramRow(p, layer.values, layer.expose))),
     group('Transform', LAYER_PARAMS.filter((p) => p.group === 'xform').map((p) => paramRow(p, layer.values, layer.expose)), false),
@@ -510,7 +632,13 @@ function openPicker() {
           uiAlert('8 layers maximum, to keep the shader fast on the show machine.');
           return;
         }
-        const l = makeLayer(key);
+        const firstImg = comp.images.findIndex(Boolean) + 1;
+        const im = comp.images[firstImg - 1];
+        const l = makeLayer(key, {
+          image: firstImg || 1,
+          values: key === 'image' && im && im.plainBg ? { keyOn: true, keyCol: im.bg } : {},
+        });
+        if (m.code.includes('$SRC') && !firstImg) toast('Load an image under Images on the left for this block to show');
         const at = comp.layers.findIndex((x) => x.uid === selected);
         comp.layers.splice(at < 0 ? comp.layers.length : at + 1, 0, l);
         selected = l.uid;
@@ -549,8 +677,10 @@ function renderPresetMenu() {
   }
 }
 
-function loadComp(c) {
+function loadComp(c, { keepImages = false } = {}) {
+  const imgs = comp && comp.images;
   comp = sanitize(JSON.parse(JSON.stringify(c)));
+  if (keepImages && imgs) comp.images = imgs;
   selected = comp.layers.length ? comp.layers[comp.layers.length - 1].uid : null;
   renderAll();
   save();
@@ -654,6 +784,62 @@ function exportPNG() {
     view.quality = q;
     download(`Portal-${slug(comp.name)}-${view.w}x${view.h}.png`, b, 'image/png');
   }, 'image/png');
+}
+
+// Record the preview at full output size to a video file for Arena (convert to DXV with Resolume Alley).
+const rec = { on: false, mr: null };
+
+function recordFormat() {
+  const opts = ['video/mp4;codecs=avc1.640033', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+  if (typeof MediaRecorder === 'undefined') return null;
+  return opts.find((t) => MediaRecorder.isTypeSupported(t)) || null;
+}
+
+async function recordVideo() {
+  if (rec.on) return rec.mr && rec.mr.stop();
+  if (!comp.layers.some((l) => l.enabled)) return toast('Add a layer first');
+  const type = recordFormat();
+  if (!type || !canvas.captureStream) return uiAlert('This browser cannot record video. Use a current Chrome, Edge or Safari.');
+  const pick = await uiDialog({
+    message: `Record a clip at ${view.w}×${view.h}. The preview plays in real time while it records, with whatever sound source is active.`,
+    choices: ['8 seconds', '16 seconds', '32 seconds', '64 seconds'],
+    okText: 'Record',
+  });
+  if (!pick) return;
+  const secs = parseInt(pick, 10);
+  const q = view.quality;
+  view.quality = 1;
+  sizeCanvas();
+  const stream = canvas.captureStream(60);
+  const mr = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: Math.round(Math.min(80e6, view.w * view.h * 60 * 0.25)) });
+  const chunks = [];
+  mr.ondataavailable = (e) => e.data && e.data.size && chunks.push(e.data);
+  const btn = $('#recBtn');
+  const started = performance.now();
+  const tick = setInterval(() => {
+    const left = Math.max(0, secs - (performance.now() - started) / 1000);
+    btn.textContent = `■ Stop (${Math.ceil(left)}s)`;
+  }, 200);
+  const timer = setTimeout(() => mr.state !== 'inactive' && mr.stop(), secs * 1000);
+  mr.onstop = async () => {
+    clearInterval(tick);
+    clearTimeout(timer);
+    stream.getTracks().forEach((t) => t.stop());
+    rec.on = false;
+    rec.mr = null;
+    view.quality = q;
+    btn.textContent = 'Record video';
+    btn.classList.remove('rec');
+    const ext = type.startsWith('video/mp4') ? 'mp4' : 'webm';
+    const blob = new Blob(chunks, { type: type.split(';')[0] });
+    if (await download(`Portal-${slug(comp.name)}-${view.w}x${view.h}.${ext}`, blob, blob.type)) {
+      toast(`Saved the ${ext.toUpperCase()}. Convert it to DXV with Resolume Alley for smooth playback in Arena.`);
+    }
+  };
+  rec.on = true;
+  rec.mr = mr;
+  btn.classList.add('rec');
+  mr.start(1000);
 }
 
 function toggleCode(show) {
@@ -771,6 +957,7 @@ function renderAll() {
   renderLayers();
   renderInspector();
   renderMaster();
+  renderImages();
   if (!$('#codeDrawer').hidden) $('#codeText').value = exportSource();
 }
 
@@ -786,7 +973,7 @@ function init() {
     e.target.value = '';
     if (!v) return;
     if (comp.layers.length && !(await uiConfirm('Replace the current look? Save it first if you want to keep it.', 'Replace'))) return;
-    if (v[0] === 'p') loadComp(compFromPreset(PRESETS[+v.slice(1)]));
+    if (v[0] === 'p') loadComp(compFromPreset(PRESETS[+v.slice(1)]), { keepImages: true });
     else loadComp(library()[+v.slice(1)]);
   });
   $('#addLayer').addEventListener('click', openPicker);
@@ -794,6 +981,7 @@ function init() {
   $('#picker').addEventListener('click', (e) => e.target.id === 'picker' && closePicker());
   $('#exportBtn').addEventListener('click', exportFS);
   $('#pngBtn').addEventListener('click', exportPNG);
+  $('#recBtn').addEventListener('click', recordVideo);
   $('#codeBtn').addEventListener('click', () => toggleCode());
   $('#codeClose').addEventListener('click', () => toggleCode(false));
   $('#exposeAll').addEventListener('change', () => toggleCode(true));

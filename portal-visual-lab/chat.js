@@ -61,7 +61,12 @@ Example (the built-in Pulse Rings block):
 ${MODULES.rings.code.trim()}
 
 # Images
-A reference image is mood and motion direction, not a picture to copy. Pull out palette, shapes, density, contrast and implied motion, and build that as generated graphics. When "current preview frame" is attached, it shows what the look renders right now; use it to judge your previous change.
+Images the VJ attaches are loaded into image slots 1-4 (the message says which slot each went to, and the current look lists the slots with size, whether they have transparency, and the corner background colour). Two ways to use them:
+- As source material: when the VJ wants that picture itself animated (their photo, artwork, logo, product), put it on screen with an image layer. The built-in "image" block shows a slot with background removal (keyOn, keyCol: set keyCol to the slot's bg colour when plainBg is true), sway/liquid warp, breathing, kick punch, iridescent sheen, glow, brightness and saturation. Set the layer's "image" field to the slot number. For other treatments (dissolving into particles, pixel sort, slit-scan, displacement, edge glow, halftone, mosaic, echo copies, ripples, shattering), write a new block that reads the picture with $SRC(p): it returns vec4 colour+alpha of the layer's slot at p (0..1 output coordinates, image fitted and centred; transparent outside the image). $SRC may be called several times (up to about 16) at different positions. Then set each layer's "image" field.
+- As a style reference: when they want a mood, palette or motion like the picture, build it with generated graphics instead.
+If it's unclear which they mean and the picture is a photo or artwork of a single subject, animate the picture itself.
+Never redraw a well-known copyrighted character (cartoon, game, film or brand mascot) with shapes in GLSL, even approximately. If asked, say you can't draw it and offer an original character, or animating an image the VJ has the rights to.
+When "current preview frame" is attached, it shows what the look renders right now; use it to judge your previous change.
 
 # PORTAL's visual rules
 - Palette: red, black and grayscale is the "before" world; warm gold and white is the world after the drop. Follow the VJ when they ask for something else.
@@ -135,6 +140,7 @@ function updateVisualTool() {
                 properties: {
                   module: { type: 'string', description: 'Built-in block key or a custom block key.' },
                   blend: { type: 'string', enum: BLEND_NAMES() },
+                  image: { type: 'integer', description: 'Image slot 1-4, for blocks that use $SRC.' },
                   enabled: { type: 'boolean' },
                   values: { type: 'object', description: 'Parameter values by name; omitted ones use defaults.' },
                   expose: { type: 'object', description: 'Parameter name -> true to keep it live in Resolume.' },
@@ -152,7 +158,7 @@ function updateVisualTool() {
 
 // ---------- applying Claude's changes ----------
 
-const RESERVED_PARAM = new Set(['fn', 'KICK', 'ENERGY', 'HIGH']);
+const RESERVED_PARAM = new Set(['fn', 'KICK', 'ENERGY', 'HIGH', 'SRC']);
 
 function toColor(v, fallback) {
   if (typeof v === 'string' && /^#?[0-9a-f]{6}$/i.test(v)) return fromHex(v[0] === '#' ? v : '#' + v);
@@ -258,6 +264,7 @@ function applyVisualUpdate(input) {
           module: l.module,
           enabled: l.enabled !== false,
           blend: BLENDS[l.blend] ? l.blend : m.blend,
+          image: Math.min(4, Math.max(1, Number(l.image) | 0 || 1)),
           values: cleanValues(l.values, params),
           expose: cleanExpose(l.expose, params),
         };
@@ -305,8 +312,11 @@ function lookForClaude() {
     master: { values: strip(comp.master.values, MASTER_PARAMS), expose: comp.master.expose },
     layers: comp.layers.map((l) => {
       const params = layerParamList(l, comp);
-      return { module: l.module, blend: l.blend, enabled: l.enabled, values: strip(l.values, params), expose: l.expose };
+      const out = { module: l.module, blend: l.blend, enabled: l.enabled, values: strip(l.values, params), expose: l.expose };
+      if (getModule(l.module, comp).code.includes('$SRC')) out.image = l.image;
+      return out;
     }),
+    image_slots: (comp.images || []).map((im, i) => (im ? { slot: i + 1, name: im.name, w: im.w, h: im.h, transparent: im.alpha, bg: im.bg, plainBg: im.plainBg } : { slot: i + 1, empty: true })),
     custom_blocks: custom,
   };
 }
@@ -328,7 +338,21 @@ async function imageToAttachment(file) {
   c.height = Math.round(bmp.height * s);
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
   const url = c.toDataURL('image/jpeg', 0.85);
-  return { mediaType: 'image/jpeg', data: url.split(',')[1], url };
+  let source = null;
+  try { source = await prepareImage(file); } catch (e) {}
+  return { mediaType: 'image/jpeg', data: url.split(',')[1], url, source };
+}
+
+// Load attached pictures into image slots so Claude can animate them; returns a note for Claude.
+function placeAttachments(atts) {
+  const notes = [];
+  atts.forEach((a, i) => {
+    if (!a.source) return;
+    const slot = placeImage(a.source);
+    if (slot) notes.push(`attached image ${i + 1} is loaded in image slot ${slot}`);
+  });
+  if (notes.length) renderInspector();
+  return notes.length ? `\n\n(Image slots: ${notes.join('; ')}.)` : '';
 }
 
 // ---------- talking to Claude ----------
@@ -392,6 +416,7 @@ function flatSchema() {
           properties: {
             module: look.layers.items.properties.module,
             blend: look.layers.items.properties.blend,
+            image: look.layers.items.properties.image,
             enabled: { type: 'boolean' },
             values: { type: 'object', description: 'Parameter values by name; omitted ones use defaults.' },
             expose: { type: 'object', description: 'Parameter name -> true to keep it live in Resolume.' },
@@ -464,6 +489,7 @@ async function sendViaAccount(sample, text) {
   const imagesOk = limits.images !== false;
   const atts = chat.attachments.splice(0);
   renderThumbs();
+  const slotNote = placeAttachments(atts);
   const images = [];
   if (imagesOk) {
     atts.forEach((a) => images.push(b64ToBlob(a.data, a.mediaType)));
@@ -473,7 +499,7 @@ async function sendViaAccount(sample, text) {
   }
   const said = text.trim() || '(see the images)';
   const imgNote = images.length ? `\n\n(${atts.length && imagesOk ? atts.length + ' reference image(s) attached' : ''}${atts.length && imagesOk && images.length > atts.length ? ', then ' : ''}${images.length > (imagesOk ? atts.length : 0) ? 'the last image is the current preview frame' : ''}.)` : '';
-  const latest = { role: 'user', content: `${said}${imgNote}\n\n<current_look>\n${JSON.stringify(lookForClaude())}\n</current_look>` };
+  const latest = { role: 'user', content: `${said}${imgNote}${slotNote}\n\n<current_look>\n${JSON.stringify(lookForClaude())}\n</current_look>` };
 
   chatBubble('user', text.trim(), atts.map((a) => a.url));
   $('#chatInput').value = '';
@@ -527,13 +553,14 @@ async function sendToClaude(text) {
   if (chat.pending) content.push(...chat.pending);
   const atts = chat.attachments.splice(0);
   renderThumbs();
+  const slotNote = placeAttachments(atts);
   atts.forEach((a) => content.push({ type: 'image', source: { type: 'base64', media_type: a.mediaType, data: a.data } }));
   const withPreview = $('#chatPreview').checked && comp.layers.some((l) => l.enabled);
   if (withPreview) {
     content.push({ type: 'text', text: 'Current preview frame:' });
     content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: previewFrame() } });
   }
-  content.push({ type: 'text', text: `${text.trim() || '(see the images)'}\n\n<current_look>\n${JSON.stringify(lookForClaude())}\n</current_look>` });
+  content.push({ type: 'text', text: `${text.trim() || '(see the images)'}${slotNote}\n\n<current_look>\n${JSON.stringify(lookForClaude())}\n</current_look>` });
 
   const userMsg = { role: 'user', content };
   const historyLen = chat.messages.length;

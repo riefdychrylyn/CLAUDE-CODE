@@ -46,7 +46,37 @@ function generateISF(comp, { bake = false } = {}) {
   MASTER_PARAMS.forEach((p) => emit(p.name, p.label, p, paramValue(comp.master.values, p), !!comp.master.expose[p.name]));
 
   const layers = comp.layers.filter((l) => l.enabled);
-  let fns = '';
+  // Image slots: an ISF image input per slot that an enabled layer actually reads through $SRC.
+  const imgs = comp.images || [];
+  const slotOf = (l) => Math.min(4, Math.max(1, l.image | 0 || 1));
+  const used = new Set();
+  layers.forEach((l) => {
+    const m = getModule(l.module, comp);
+    if (m && m.code.includes('$SRC') && imgs[slotOf(l) - 1]) used.add(slotOf(l));
+  });
+  let srcFns = '';
+  for (let s = 1; s <= 4; s++) {
+    if (!used.has(s)) {
+      srcFns += `vec4 src${s}(vec2 uv) { return vec4(0.0); }\n`;
+      continue;
+    }
+    const im = imgs[s - 1];
+    inputs.push({ NAME: `image${s}`, LABEL: `Image ${s}`, TYPE: 'image' });
+    // fit the whole image inside the frame, centred, keeping its proportions
+    srcFns += `vec4 src${s}(vec2 uv) {
+  float sa = RENDERSIZE.x / RENDERSIZE.y;
+  float ia = ${fnum(im.w / im.h)};
+  vec2 p = uv - 0.5;
+  p.x *= sa;
+  p /= min(1.0, sa / ia);
+  p.x /= ia;
+  p += 0.5;
+  if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) return vec4(0.0);
+  return IMG_NORM_PIXEL(image${s}, p);
+}
+`;
+  }
+  let fns = srcFns;
   let main = '';
   layers.forEach((l, i) => {
     const n = i + 1;
@@ -58,6 +88,7 @@ function generateISF(comp, { bake = false } = {}) {
     );
     fns += m.code.replace(/\$([A-Za-z_]\w*)/g, (_, t) => {
       if (t === 'fn') return `layer${n}`;
+      if (t === 'SRC') return `src${slotOf(l)}`;
       if (t === 'KICK') return `(kick * ${pre}react)`;
       if (t === 'HIGH') return `(highs * ${pre}react)`;
       if (t === 'ENERGY') return `clamp(mix(0.4, energy, ${pre}react), 0.0, 1.5)`;
@@ -133,6 +164,30 @@ class ISFRenderer {
     this.prog = null;
     this.inputs = [];
     this.frame = 0;
+    this.textures = {}; // input name -> { tex, key }
+  }
+
+  // Upload an image (HTMLImageElement / canvas / ImageBitmap) for an image input. key avoids re-uploading.
+  setImage(name, source, key) {
+    const gl = this.gl;
+    const cur = this.textures[name];
+    if (!source) {
+      if (cur) gl.deleteTexture(cur.tex);
+      delete this.textures[name];
+      return;
+    }
+    if (cur && cur.key === key) return;
+    const tex = cur ? cur.tex : gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.textures[name] = { tex, key };
   }
 
   // returns null on success or an error string
@@ -147,7 +202,7 @@ class ISFRenderer {
     const inputs = parsed.meta.INPUTS || [];
     const decl = inputs
       .map((i) => {
-        const t = { float: 'float', bool: 'bool', color: 'vec4', long: 'int', point2D: 'vec2', event: 'bool' }[i.TYPE];
+        const t = { float: 'float', bool: 'bool', color: 'vec4', long: 'int', point2D: 'vec2', event: 'bool', image: 'sampler2D' }[i.TYPE];
         return t ? `uniform ${t} ${i.NAME};` : `// unsupported input ${i.NAME} (${i.TYPE})`;
       })
       .join('\n');
@@ -157,6 +212,7 @@ uniform float TIMEDELTA;
 uniform vec2 RENDERSIZE;
 uniform int FRAMEINDEX;
 varying vec2 isf_FragNormCoord;
+#define IMG_NORM_PIXEL(img, c) texture2D(img, c)
 ${decl}
 `;
     const prefixLines = prefix.split('\n').length - 1;
@@ -201,6 +257,7 @@ ${decl}
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     const L = this.loc;
+    let unit = 0;
     if (L.TIME) gl.uniform1f(L.TIME, time);
     if (L.TIMEDELTA) gl.uniform1f(L.TIMEDELTA, dt);
     if (L.RENDERSIZE) gl.uniform2f(L.RENDERSIZE, w, h);
@@ -208,12 +265,17 @@ ${decl}
     for (const i of this.inputs) {
       const loc = L[i.NAME];
       if (!loc) continue;
-      const v = values[i.NAME] !== undefined ? values[i.NAME] : i.DEFAULT;
+      const v = values[i.NAME] !== undefined ? values[i.NAME] : i.DEFAULT !== undefined ? i.DEFAULT : 0;
       if (i.TYPE === 'float') gl.uniform1f(loc, v);
       else if (i.TYPE === 'bool' || i.TYPE === 'event') gl.uniform1i(loc, v ? 1 : 0);
       else if (i.TYPE === 'long') gl.uniform1i(loc, v | 0);
       else if (i.TYPE === 'color') gl.uniform4f(loc, v[0], v[1], v[2], v[3] === undefined ? 1 : v[3]);
       else if (i.TYPE === 'point2D') gl.uniform2f(loc, v[0], v[1]);
+      else if (i.TYPE === 'image') {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, this.textures[i.NAME] ? this.textures[i.NAME].tex : null);
+        gl.uniform1i(loc, unit++);
+      }
     }
     gl.drawArrays(gl.TRIANGLES, 0, 6);
   }

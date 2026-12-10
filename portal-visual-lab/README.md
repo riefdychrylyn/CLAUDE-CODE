@@ -85,6 +85,22 @@ The **Create with Claude** tab on the right is a chat. Describe a visual in plai
 
 ---
 
+## Animate your own images
+
+| Thing | How |
+|---|---|
+| Load an image | **Images** on the left (4 slots), or attach it in the chat. Attached images land in a free slot automatically |
+| Show it | Add an **Image** layer and pick the slot. If the corners share one colour, the background is removed automatically (tune **Removal Range** / **Edge Softness**) |
+| Animate it | Image layer controls: sway / liquid warp, breathing, kick punch, iridescent sheen, glow, brightness, saturation |
+| Other treatments | Ask Claude: dissolve into dots, pixel sort, slit-scan, ripples, echo copies, edge glow, halftone. It writes a block that reads your picture |
+| Rights | Only use images you have the rights to show. Licensed characters need the owner's permission for a ticketed show |
+
+**Getting image looks into Arena**
+- **Record video** (top bar) records the preview at full output size as MP4 (or WebM in some browsers). Convert it to DXV with Resolume Alley for smooth playback. This is the reliable route
+- **Export for Wire** also works: the shader gets an *Image* input per slot used, and the picture must be loaded into it in Wire. Not yet tested in Wire
+
+---
+
 ## Building blocks
 
 | Block | Use it for | Reacts to |

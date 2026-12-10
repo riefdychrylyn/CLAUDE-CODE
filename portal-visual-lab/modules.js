@@ -132,6 +132,60 @@ vec4 $fn(vec2 uv) {
 }`,
   },
 
+  image: {
+    name: 'Image', blend: 'normal',
+    desc: 'One of your loaded images (slot chosen per layer), with background removal, sway, breathing, sheen and glow.',
+    params: [
+      { name: 'keyOn', label: 'Remove Background', type: 'bool', def: false },
+      { name: 'keyCol', label: 'Background Colour', type: 'color', def: C(0, 0, 0) },
+      { name: 'keyTol', label: 'Removal Range', type: 'float', def: 0.08, min: 0, max: 1 },
+      { name: 'keySoft', label: 'Edge Softness', type: 'float', def: 0.07, min: 0, max: 0.5 },
+      { name: 'sway', label: 'Sway / Liquid Warp', type: 'float', def: 0.2, min: 0, max: 1 },
+      { name: 'swaySpeed', label: 'Sway Speed', type: 'float', def: 0.15, min: 0, max: 2 },
+      { name: 'breathe', label: 'Breathing', type: 'float', def: 0.3, min: 0, max: 1 },
+      { name: 'kickPunch', label: 'Kick Punch (scale)', type: 'float', def: 0.3, min: 0, max: 1 },
+      { name: 'sheen', label: 'Iridescent Sheen', type: 'float', def: 0, min: 0, max: 1 },
+      { name: 'glow', label: 'Glow', type: 'float', def: 0.3, min: 0, max: 1.5 },
+      { name: 'bright', label: 'Brightness', type: 'float', def: 1, min: 0, max: 2 },
+      { name: 'sat', label: 'Saturation', type: 'float', def: 1, min: 0, max: 2 },
+    ],
+    code: `
+vec4 $fn(vec2 uv) {
+  float t = TIME * $swaySpeed;
+  vec2 q = uv - 0.5;
+  q /= 1.0 + $breathe * 0.035 * sin(TIME * 0.9) + $KICK * $kickPunch * 0.06;
+  vec2 wv = vec2(fbm4(uv * 2.5 + vec2(t, 0.0)), fbm4(uv * 2.5 + vec2(3.7, t))) - 0.5;
+  vec2 p = q + 0.5 + wv * $sway * 0.05;
+  vec4 c = $SRC(p);
+  float a = c.a;
+  if ($keyOn) a *= smoothstep($keyTol, $keyTol + $keySoft + 0.001, distance(c.rgb, $keyCol.rgb));
+  vec3 col = c.rgb;
+  float l = dot(col, vec3(0.299, 0.587, 0.114));
+  col = mix(vec3(l), col, $sat) * $bright;
+  vec3 iri = 0.5 + 0.5 * cos(6.2831853 * (l * 1.6 + p.y * 0.6 + TIME * 0.08 + vec3(0.0, 0.33, 0.67)));
+  col = mix(col, col * (0.55 + 0.9 * iri) + iri * 0.08, $sheen);
+  if ($glow > 0.0) {
+    // soft halo: wide samples of the cut-out picture, spilling past its edges
+    vec3 g = vec3(0.0);
+    float ga = 0.0;
+    for (int i = 0; i < 12; i++) {
+      float an = float(i) * 0.5235988;
+      vec2 o = vec2(cos(an), sin(an)) * (0.01 + 0.02 * mod(float(i), 2.0));
+      vec4 s = $SRC(p + o);
+      float sa = s.a;
+      if ($keyOn) sa *= smoothstep($keyTol, $keyTol + $keySoft + 0.001, distance(s.rgb, $keyCol.rgb));
+      g += s.rgb * sa;
+      ga += sa;
+    }
+    float k = $glow * (0.5 + $ENERGY);
+    vec3 halo = g / 12.0 * $bright * k;
+    col = col * a + halo * (0.25 + 0.75 * (1.0 - a)) * 0.6;
+    a = clamp(max(a, ga / 12.0 * k * 0.6), 0.0, 1.0);
+    col /= max(a, 0.001);
+  }
+  return vec4(col, a);
+}`,
+  },
   mark: {
     name: 'Portal Mark', blend: 'screen',
     desc: 'The gold ring with a doorway inside. Door / signal / threshold only.',

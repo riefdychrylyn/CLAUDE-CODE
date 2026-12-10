@@ -227,6 +227,16 @@
   .dlg input, .dlg select { width: 100%; background: #0d0d10; border: 1px solid var(--line); border-radius: var(--r); padding: 8px; }
   .dlg-bar { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
   .dlg-bar button[hidden] { display: none; }
+  .slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .slot { position: relative; aspect-ratio: 1; border: 1px dashed var(--line); border-radius: var(--r); overflow: hidden; background: #0d0d10; }
+  .slot.full { border-style: solid; }
+  .slot > button:first-child { width: 100%; height: 100%; border: 0; background: none; font-size: 18px; color: var(--mute); }
+  .slot img { width: 100%; height: 100%; object-fit: cover; cursor: pointer; display: block; }
+  .slot span { position: absolute; left: 4px; bottom: 2px; font-size: 10px; color: #fff; text-shadow: 0 0 3px #000; pointer-events: none; }
+  .slot .x { position: absolute; top: 2px; right: 2px; padding: 0 4px; font-size: 10px; line-height: 14px; background: rgba(0,0,0,.7); }
+  .imgsel { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 12px; color: var(--mute); }
+  .imgsel select { flex: 1; }
+  #recBtn.rec { background: #b3121a; border-color: #b3121a; color: #fff; }
   #toast {
     position: fixed; left: 50%; bottom: 64px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
     background: #f1efe9; color: #111; padding: 9px 14px; border-radius: 20px; font-weight: 600; transition: 0.2s; z-index: 60;
@@ -252,6 +262,7 @@
     <div class="spacer"></div>
     <button id="codeBtn">View ISF code</button>
     <button id="pngBtn">Save still (PNG)</button>
+    <button id="recBtn" title="Record a clip of the preview at full output size">Record video</button>
     <button id="exportBtn" class="primary">Export for Wire (.fs)</button>
   </header>
 
@@ -261,6 +272,11 @@
         <h3>Layers <button id="addLayer">+ Add layer</button></h3>
         <ul id="layerList"></ul>
         <p class="hint">Top of the list draws on top. Up to 8 layers.</p>
+      </section>
+      <section>
+        <h3>Images</h3>
+        <div id="imageSlots" class="slots"></div>
+        <p class="hint">Load photos or artwork to animate them. Add an <b>Image</b> layer, or ask Claude. Images you attach in the chat land here too.</p>
       </section>
       <section>
         <h3>Sound (preview)</h3>
@@ -501,6 +517,60 @@ vec4 $fn(vec2 uv) {
 }`,
   },
 
+  image: {
+    name: 'Image', blend: 'normal',
+    desc: 'One of your loaded images (slot chosen per layer), with background removal, sway, breathing, sheen and glow.',
+    params: [
+      { name: 'keyOn', label: 'Remove Background', type: 'bool', def: false },
+      { name: 'keyCol', label: 'Background Colour', type: 'color', def: C(0, 0, 0) },
+      { name: 'keyTol', label: 'Removal Range', type: 'float', def: 0.08, min: 0, max: 1 },
+      { name: 'keySoft', label: 'Edge Softness', type: 'float', def: 0.07, min: 0, max: 0.5 },
+      { name: 'sway', label: 'Sway / Liquid Warp', type: 'float', def: 0.2, min: 0, max: 1 },
+      { name: 'swaySpeed', label: 'Sway Speed', type: 'float', def: 0.15, min: 0, max: 2 },
+      { name: 'breathe', label: 'Breathing', type: 'float', def: 0.3, min: 0, max: 1 },
+      { name: 'kickPunch', label: 'Kick Punch (scale)', type: 'float', def: 0.3, min: 0, max: 1 },
+      { name: 'sheen', label: 'Iridescent Sheen', type: 'float', def: 0, min: 0, max: 1 },
+      { name: 'glow', label: 'Glow', type: 'float', def: 0.3, min: 0, max: 1.5 },
+      { name: 'bright', label: 'Brightness', type: 'float', def: 1, min: 0, max: 2 },
+      { name: 'sat', label: 'Saturation', type: 'float', def: 1, min: 0, max: 2 },
+    ],
+    code: `
+vec4 $fn(vec2 uv) {
+  float t = TIME * $swaySpeed;
+  vec2 q = uv - 0.5;
+  q /= 1.0 + $breathe * 0.035 * sin(TIME * 0.9) + $KICK * $kickPunch * 0.06;
+  vec2 wv = vec2(fbm4(uv * 2.5 + vec2(t, 0.0)), fbm4(uv * 2.5 + vec2(3.7, t))) - 0.5;
+  vec2 p = q + 0.5 + wv * $sway * 0.05;
+  vec4 c = $SRC(p);
+  float a = c.a;
+  if ($keyOn) a *= smoothstep($keyTol, $keyTol + $keySoft + 0.001, distance(c.rgb, $keyCol.rgb));
+  vec3 col = c.rgb;
+  float l = dot(col, vec3(0.299, 0.587, 0.114));
+  col = mix(vec3(l), col, $sat) * $bright;
+  vec3 iri = 0.5 + 0.5 * cos(6.2831853 * (l * 1.6 + p.y * 0.6 + TIME * 0.08 + vec3(0.0, 0.33, 0.67)));
+  col = mix(col, col * (0.55 + 0.9 * iri) + iri * 0.08, $sheen);
+  if ($glow > 0.0) {
+    // soft halo: wide samples of the cut-out picture, spilling past its edges
+    vec3 g = vec3(0.0);
+    float ga = 0.0;
+    for (int i = 0; i < 12; i++) {
+      float an = float(i) * 0.5235988;
+      vec2 o = vec2(cos(an), sin(an)) * (0.01 + 0.02 * mod(float(i), 2.0));
+      vec4 s = $SRC(p + o);
+      float sa = s.a;
+      if ($keyOn) sa *= smoothstep($keyTol, $keyTol + $keySoft + 0.001, distance(s.rgb, $keyCol.rgb));
+      g += s.rgb * sa;
+      ga += sa;
+    }
+    float k = $glow * (0.5 + $ENERGY);
+    vec3 halo = g / 12.0 * $bright * k;
+    col = col * a + halo * (0.25 + 0.75 * (1.0 - a)) * 0.6;
+    a = clamp(max(a, ga / 12.0 * k * 0.6), 0.0, 1.0);
+    col /= max(a, 0.001);
+  }
+  return vec4(col, a);
+}`,
+  },
   mark: {
     name: 'Portal Mark', blend: 'screen',
     desc: 'The gold ring with a doorway inside. Door / signal / threshold only.',
@@ -1035,7 +1105,37 @@ function generateISF(comp, { bake = false } = {}) {
   MASTER_PARAMS.forEach((p) => emit(p.name, p.label, p, paramValue(comp.master.values, p), !!comp.master.expose[p.name]));
 
   const layers = comp.layers.filter((l) => l.enabled);
-  let fns = '';
+  // Image slots: an ISF image input per slot that an enabled layer actually reads through $SRC.
+  const imgs = comp.images || [];
+  const slotOf = (l) => Math.min(4, Math.max(1, l.image | 0 || 1));
+  const used = new Set();
+  layers.forEach((l) => {
+    const m = getModule(l.module, comp);
+    if (m && m.code.includes('$SRC') && imgs[slotOf(l) - 1]) used.add(slotOf(l));
+  });
+  let srcFns = '';
+  for (let s = 1; s <= 4; s++) {
+    if (!used.has(s)) {
+      srcFns += `vec4 src${s}(vec2 uv) { return vec4(0.0); }\n`;
+      continue;
+    }
+    const im = imgs[s - 1];
+    inputs.push({ NAME: `image${s}`, LABEL: `Image ${s}`, TYPE: 'image' });
+    // fit the whole image inside the frame, centred, keeping its proportions
+    srcFns += `vec4 src${s}(vec2 uv) {
+  float sa = RENDERSIZE.x / RENDERSIZE.y;
+  float ia = ${fnum(im.w / im.h)};
+  vec2 p = uv - 0.5;
+  p.x *= sa;
+  p /= min(1.0, sa / ia);
+  p.x /= ia;
+  p += 0.5;
+  if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) return vec4(0.0);
+  return IMG_NORM_PIXEL(image${s}, p);
+}
+`;
+  }
+  let fns = srcFns;
   let main = '';
   layers.forEach((l, i) => {
     const n = i + 1;
@@ -1047,6 +1147,7 @@ function generateISF(comp, { bake = false } = {}) {
     );
     fns += m.code.replace(/\$([A-Za-z_]\w*)/g, (_, t) => {
       if (t === 'fn') return `layer${n}`;
+      if (t === 'SRC') return `src${slotOf(l)}`;
       if (t === 'KICK') return `(kick * ${pre}react)`;
       if (t === 'HIGH') return `(highs * ${pre}react)`;
       if (t === 'ENERGY') return `clamp(mix(0.4, energy, ${pre}react), 0.0, 1.5)`;
@@ -1122,6 +1223,30 @@ class ISFRenderer {
     this.prog = null;
     this.inputs = [];
     this.frame = 0;
+    this.textures = {}; // input name -> { tex, key }
+  }
+
+  // Upload an image (HTMLImageElement / canvas / ImageBitmap) for an image input. key avoids re-uploading.
+  setImage(name, source, key) {
+    const gl = this.gl;
+    const cur = this.textures[name];
+    if (!source) {
+      if (cur) gl.deleteTexture(cur.tex);
+      delete this.textures[name];
+      return;
+    }
+    if (cur && cur.key === key) return;
+    const tex = cur ? cur.tex : gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.textures[name] = { tex, key };
   }
 
   // returns null on success or an error string
@@ -1136,7 +1261,7 @@ class ISFRenderer {
     const inputs = parsed.meta.INPUTS || [];
     const decl = inputs
       .map((i) => {
-        const t = { float: 'float', bool: 'bool', color: 'vec4', long: 'int', point2D: 'vec2', event: 'bool' }[i.TYPE];
+        const t = { float: 'float', bool: 'bool', color: 'vec4', long: 'int', point2D: 'vec2', event: 'bool', image: 'sampler2D' }[i.TYPE];
         return t ? `uniform ${t} ${i.NAME};` : `// unsupported input ${i.NAME} (${i.TYPE})`;
       })
       .join('\n');
@@ -1146,6 +1271,7 @@ uniform float TIMEDELTA;
 uniform vec2 RENDERSIZE;
 uniform int FRAMEINDEX;
 varying vec2 isf_FragNormCoord;
+#define IMG_NORM_PIXEL(img, c) texture2D(img, c)
 ${decl}
 `;
     const prefixLines = prefix.split('\n').length - 1;
@@ -1190,6 +1316,7 @@ ${decl}
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     const L = this.loc;
+    let unit = 0;
     if (L.TIME) gl.uniform1f(L.TIME, time);
     if (L.TIMEDELTA) gl.uniform1f(L.TIMEDELTA, dt);
     if (L.RENDERSIZE) gl.uniform2f(L.RENDERSIZE, w, h);
@@ -1197,12 +1324,17 @@ ${decl}
     for (const i of this.inputs) {
       const loc = L[i.NAME];
       if (!loc) continue;
-      const v = values[i.NAME] !== undefined ? values[i.NAME] : i.DEFAULT;
+      const v = values[i.NAME] !== undefined ? values[i.NAME] : i.DEFAULT !== undefined ? i.DEFAULT : 0;
       if (i.TYPE === 'float') gl.uniform1f(loc, v);
       else if (i.TYPE === 'bool' || i.TYPE === 'event') gl.uniform1i(loc, v ? 1 : 0);
       else if (i.TYPE === 'long') gl.uniform1i(loc, v | 0);
       else if (i.TYPE === 'color') gl.uniform4f(loc, v[0], v[1], v[2], v[3] === undefined ? 1 : v[3]);
       else if (i.TYPE === 'point2D') gl.uniform2f(loc, v[0], v[1]);
+      else if (i.TYPE === 'image') {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, this.textures[i.NAME] ? this.textures[i.NAME].tex : null);
+        gl.uniform1i(loc, unit++);
+      }
     }
     gl.drawArrays(gl.TRIANGLES, 0, 6);
   }
@@ -1240,6 +1372,7 @@ function compFromPreset(p) {
     name: p.name === 'Blank' ? 'Untitled look' : p.name,
     master: { values: { ...(p.master || {}) }, expose: {} },
     custom: {},
+    images: [],
     layers: p.layers.map((l) => makeLayer(l.module, l, { custom: {} })),
   };
 }
@@ -1251,6 +1384,7 @@ function makeLayer(module, from = {}, c) {
     module,
     enabled: from.enabled !== false,
     blend: BLENDS[from.blend] ? from.blend : m.blend,
+    image: Math.min(4, Math.max(1, from.image | 0 || 1)),
     values: JSON.parse(JSON.stringify(from.values || {})),
     expose: { ...(from.expose || {}) },
   };
@@ -1262,6 +1396,8 @@ function sanitize(c) {
   c.master.values = c.master.values || {};
   c.master.expose = c.master.expose || {};
   c.custom = c.custom && typeof c.custom === 'object' ? c.custom : {};
+  const okImg = (im) => im && typeof im.url === 'string' && im.url.startsWith('data:image/') && im.w > 0 && im.h > 0;
+  c.images = [0, 1, 2, 3].map((i) => (Array.isArray(c.images) && okImg(c.images[i]) ? c.images[i] : null));
   c.layers = c.layers.filter((l) => getModule(l.module, c)).map((l) => makeLayer(l.module, l, c));
   c.name = c.name || 'Untitled look';
   return c;
@@ -1476,7 +1612,11 @@ function compile() {
 }
 
 function structureSignature() {
-  return JSON.stringify([comp.layers.map((l) => [l.module, l.enabled, l.blend]), comp.custom]);
+  return JSON.stringify([
+    comp.layers.map((l) => [l.module, l.enabled, l.blend, l.image]),
+    comp.custom,
+    (comp.images || []).map((im) => (im ? [im.w, im.h] : 0)),
+  ]);
 }
 
 function liveValues() {
@@ -1490,8 +1630,9 @@ function liveValues() {
 }
 
 function sizeCanvas() {
-  const w = Math.max(16, Math.round(view.w * view.quality));
-  const hh = Math.max(16, Math.round(view.h * view.quality));
+  const qual = rec.on ? 1 : view.quality;
+  const w = Math.max(16, Math.round(view.w * qual));
+  const hh = Math.max(16, Math.round(view.h * qual));
   if (canvas.width !== w || canvas.height !== hh) {
     canvas.width = w;
     canvas.height = hh;
@@ -1520,6 +1661,7 @@ function frame(now) {
     compile();
   }
   updateAudio(dt, now / 1000);
+  syncTextures();
   sizeCanvas();
   const time = paused ? pausedAt : (now - t0) / 1000;
   renderer.draw(time, dt, liveValues());
@@ -1532,6 +1674,114 @@ function frame(now) {
     fpsN = 0;
   }
   requestAnimationFrame(frame);
+}
+
+// ---------- images (source pictures that blocks can animate) ----------
+
+const imgEls = new Map(); // data URL -> loaded <img>
+
+function syncTextures() {
+  for (let s = 1; s <= 4; s++) {
+    const im = comp.images && comp.images[s - 1];
+    if (!im) {
+      renderer.setImage('image' + s, null);
+      continue;
+    }
+    let el = imgEls.get(im.url);
+    if (!el) {
+      el = new Image();
+      el.src = im.url;
+      imgEls.set(im.url, el);
+    }
+    if (el.complete && el.naturalWidth) renderer.setImage('image' + s, el, im.url);
+  }
+}
+
+// Shrink, detect transparency and the background colour (from the corners).
+async function prepareImage(file, maxEdge = 1280) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, maxEdge / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(bmp.width * k));
+  c.height = Math.max(1, Math.round(bmp.height * k));
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(bmp, 0, 0, c.width, c.height);
+  const px = g.getImageData(0, 0, c.width, c.height).data;
+  let alpha = false;
+  for (let i = 3; i < px.length; i += 4 * 37) if (px[i] < 245) { alpha = true; break; }
+  const patch = Math.max(2, Math.round(Math.min(c.width, c.height) * 0.04));
+  const corners = [[0, 0], [c.width - patch, 0], [0, c.height - patch], [c.width - patch, c.height - patch]].map(([x0, y0]) => {
+    const d = g.getImageData(x0, y0, patch, patch).data;
+    const sum = [0, 0, 0];
+    for (let i = 0; i < d.length; i += 4) { sum[0] += d[i]; sum[1] += d[i + 1]; sum[2] += d[i + 2]; }
+    const n = d.length / 4;
+    return sum.map((v) => v / n / 255);
+  });
+  const bg = [0, 1, 2].map((ch) => corners.reduce((a, cc) => a + cc[ch], 0) / 4);
+  const spread = Math.max(...corners.map((cc) => Math.hypot(cc[0] - bg[0], cc[1] - bg[1], cc[2] - bg[2])));
+  const url = alpha ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.9);
+  return {
+    url, w: c.width, h: c.height, alpha,
+    bg: bg.map((v) => +v.toFixed(3)),
+    plainBg: !alpha && spread < 0.12, // corners agree, so the background can probably be keyed out
+    name: (file.name || 'image').replace(/\.[^.]+$/, '').slice(0, 40),
+  };
+}
+
+// Put an image in a slot (or the first free one / one no layer uses). Returns the slot number or 0.
+function placeImage(im, slot) {
+  if (!slot) {
+    const free = comp.images.findIndex((x) => !x);
+    const unused = [0, 1, 2, 3].find((i) => !comp.layers.some((l) => l.enabled && l.image === i + 1 && getModule(l.module).code.includes('$SRC')));
+    slot = (free >= 0 ? free : unused === undefined ? -1 : unused) + 1;
+  }
+  if (!slot) return 0;
+  comp.images[slot - 1] = im;
+  renderImages();
+  save();
+  return slot;
+}
+
+async function addImageFile(file, slot) {
+  if (!file || !file.type.startsWith('image/')) return 0;
+  try {
+    return placeImage(await prepareImage(file), slot);
+  } catch (e) {
+    toast('Could not read that image');
+    return 0;
+  }
+}
+
+function renderImages() {
+  const box = $('#imageSlots');
+  if (!box) return;
+  box.innerHTML = '';
+  for (let s = 1; s <= 4; s++) {
+    const im = comp.images[s - 1];
+    const pick = () => {
+      const f = h('input', { type: 'file', accept: 'image/*' });
+      f.onchange = async () => {
+        const n = await addImageFile(f.files[0], s);
+        if (n && !im) addImageLayer(n);
+      };
+      f.click();
+    };
+    box.append(h('div', { class: 'slot' + (im ? ' full' : ''), title: im ? `Image ${s}: ${im.name} (click to replace)` : `Load image ${s}` },
+      im ? h('img', { src: im.url, alt: im.name, onclick: pick }) : h('button', { onclick: pick }, '+'),
+      h('span', {}, String(s)),
+      im ? h('button', { class: 'x', title: 'Remove', onclick: () => { comp.images[s - 1] = null; renderImages(); renderInspector(); save(); } }, '✕') : null));
+  }
+}
+
+// New Image layer for a slot, set up to cut out a plain background.
+function addImageLayer(slot) {
+  if (comp.layers.length >= 8) return;
+  const im = comp.images[slot - 1];
+  const l = makeLayer('image', { image: slot, values: im && im.plainBg ? { keyOn: true, keyCol: im.bg } : {} });
+  comp.layers.push(l);
+  selected = l.uid;
+  renderAll();
+  save();
 }
 
 // ---------- UI: params ----------
@@ -1631,6 +1881,10 @@ function renderInspector() {
         h('div', { class: 'insp-title' }, m.name),
         h('div', { class: 'insp-desc' }, m.desc)),
       h('label', { class: 'blend' }, 'Blend', blendSel)),
+    m.code.includes('$SRC') ? h('label', { class: 'imgsel' }, 'Source image',
+      h('select', { onchange: (e) => { layer.image = +e.target.value; save(); } },
+        ...[1, 2, 3, 4].map((s) => h('option', { value: s, selected: s === layer.image },
+          `Image ${s}${comp.images[s - 1] ? ': ' + comp.images[s - 1].name : ' (empty)'}`)))) : null,
     group('Look', m.params.map((p) => paramRow(p, layer.values, layer.expose))),
     group('Layer', LAYER_PARAMS.filter((p) => p.group === 'layer').map((p) => paramRow(p, layer.values, layer.expose))),
     group('Transform', LAYER_PARAMS.filter((p) => p.group === 'xform').map((p) => paramRow(p, layer.values, layer.expose)), false),
@@ -1724,7 +1978,13 @@ function openPicker() {
           uiAlert('8 layers maximum, to keep the shader fast on the show machine.');
           return;
         }
-        const l = makeLayer(key);
+        const firstImg = comp.images.findIndex(Boolean) + 1;
+        const im = comp.images[firstImg - 1];
+        const l = makeLayer(key, {
+          image: firstImg || 1,
+          values: key === 'image' && im && im.plainBg ? { keyOn: true, keyCol: im.bg } : {},
+        });
+        if (m.code.includes('$SRC') && !firstImg) toast('Load an image under Images on the left for this block to show');
         const at = comp.layers.findIndex((x) => x.uid === selected);
         comp.layers.splice(at < 0 ? comp.layers.length : at + 1, 0, l);
         selected = l.uid;
@@ -1763,8 +2023,10 @@ function renderPresetMenu() {
   }
 }
 
-function loadComp(c) {
+function loadComp(c, { keepImages = false } = {}) {
+  const imgs = comp && comp.images;
   comp = sanitize(JSON.parse(JSON.stringify(c)));
+  if (keepImages && imgs) comp.images = imgs;
   selected = comp.layers.length ? comp.layers[comp.layers.length - 1].uid : null;
   renderAll();
   save();
@@ -1868,6 +2130,62 @@ function exportPNG() {
     view.quality = q;
     download(`Portal-${slug(comp.name)}-${view.w}x${view.h}.png`, b, 'image/png');
   }, 'image/png');
+}
+
+// Record the preview at full output size to a video file for Arena (convert to DXV with Resolume Alley).
+const rec = { on: false, mr: null };
+
+function recordFormat() {
+  const opts = ['video/mp4;codecs=avc1.640033', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+  if (typeof MediaRecorder === 'undefined') return null;
+  return opts.find((t) => MediaRecorder.isTypeSupported(t)) || null;
+}
+
+async function recordVideo() {
+  if (rec.on) return rec.mr && rec.mr.stop();
+  if (!comp.layers.some((l) => l.enabled)) return toast('Add a layer first');
+  const type = recordFormat();
+  if (!type || !canvas.captureStream) return uiAlert('This browser cannot record video. Use a current Chrome, Edge or Safari.');
+  const pick = await uiDialog({
+    message: `Record a clip at ${view.w}×${view.h}. The preview plays in real time while it records, with whatever sound source is active.`,
+    choices: ['8 seconds', '16 seconds', '32 seconds', '64 seconds'],
+    okText: 'Record',
+  });
+  if (!pick) return;
+  const secs = parseInt(pick, 10);
+  const q = view.quality;
+  view.quality = 1;
+  sizeCanvas();
+  const stream = canvas.captureStream(60);
+  const mr = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: Math.round(Math.min(80e6, view.w * view.h * 60 * 0.25)) });
+  const chunks = [];
+  mr.ondataavailable = (e) => e.data && e.data.size && chunks.push(e.data);
+  const btn = $('#recBtn');
+  const started = performance.now();
+  const tick = setInterval(() => {
+    const left = Math.max(0, secs - (performance.now() - started) / 1000);
+    btn.textContent = `■ Stop (${Math.ceil(left)}s)`;
+  }, 200);
+  const timer = setTimeout(() => mr.state !== 'inactive' && mr.stop(), secs * 1000);
+  mr.onstop = async () => {
+    clearInterval(tick);
+    clearTimeout(timer);
+    stream.getTracks().forEach((t) => t.stop());
+    rec.on = false;
+    rec.mr = null;
+    view.quality = q;
+    btn.textContent = 'Record video';
+    btn.classList.remove('rec');
+    const ext = type.startsWith('video/mp4') ? 'mp4' : 'webm';
+    const blob = new Blob(chunks, { type: type.split(';')[0] });
+    if (await download(`Portal-${slug(comp.name)}-${view.w}x${view.h}.${ext}`, blob, blob.type)) {
+      toast(`Saved the ${ext.toUpperCase()}. Convert it to DXV with Resolume Alley for smooth playback in Arena.`);
+    }
+  };
+  rec.on = true;
+  rec.mr = mr;
+  btn.classList.add('rec');
+  mr.start(1000);
 }
 
 function toggleCode(show) {
@@ -1985,6 +2303,7 @@ function renderAll() {
   renderLayers();
   renderInspector();
   renderMaster();
+  renderImages();
   if (!$('#codeDrawer').hidden) $('#codeText').value = exportSource();
 }
 
@@ -2000,7 +2319,7 @@ function init() {
     e.target.value = '';
     if (!v) return;
     if (comp.layers.length && !(await uiConfirm('Replace the current look? Save it first if you want to keep it.', 'Replace'))) return;
-    if (v[0] === 'p') loadComp(compFromPreset(PRESETS[+v.slice(1)]));
+    if (v[0] === 'p') loadComp(compFromPreset(PRESETS[+v.slice(1)]), { keepImages: true });
     else loadComp(library()[+v.slice(1)]);
   });
   $('#addLayer').addEventListener('click', openPicker);
@@ -2008,6 +2327,7 @@ function init() {
   $('#picker').addEventListener('click', (e) => e.target.id === 'picker' && closePicker());
   $('#exportBtn').addEventListener('click', exportFS);
   $('#pngBtn').addEventListener('click', exportPNG);
+  $('#recBtn').addEventListener('click', recordVideo);
   $('#codeBtn').addEventListener('click', () => toggleCode());
   $('#codeClose').addEventListener('click', () => toggleCode(false));
   $('#exposeAll').addEventListener('change', () => toggleCode(true));
@@ -2182,7 +2502,12 @@ Example (the built-in Pulse Rings block):
 ${MODULES.rings.code.trim()}
 
 # Images
-A reference image is mood and motion direction, not a picture to copy. Pull out palette, shapes, density, contrast and implied motion, and build that as generated graphics. When "current preview frame" is attached, it shows what the look renders right now; use it to judge your previous change.
+Images the VJ attaches are loaded into image slots 1-4 (the message says which slot each went to, and the current look lists the slots with size, whether they have transparency, and the corner background colour). Two ways to use them:
+- As source material: when the VJ wants that picture itself animated (their photo, artwork, logo, product), put it on screen with an image layer. The built-in "image" block shows a slot with background removal (keyOn, keyCol: set keyCol to the slot's bg colour when plainBg is true), sway/liquid warp, breathing, kick punch, iridescent sheen, glow, brightness and saturation. Set the layer's "image" field to the slot number. For other treatments (dissolving into particles, pixel sort, slit-scan, displacement, edge glow, halftone, mosaic, echo copies, ripples, shattering), write a new block that reads the picture with $SRC(p): it returns vec4 colour+alpha of the layer's slot at p (0..1 output coordinates, image fitted and centred; transparent outside the image). $SRC may be called several times (up to about 16) at different positions. Then set each layer's "image" field.
+- As a style reference: when they want a mood, palette or motion like the picture, build it with generated graphics instead.
+If it's unclear which they mean and the picture is a photo or artwork of a single subject, animate the picture itself.
+Never redraw a well-known copyrighted character (cartoon, game, film or brand mascot) with shapes in GLSL, even approximately. If asked, say you can't draw it and offer an original character, or animating an image the VJ has the rights to.
+When "current preview frame" is attached, it shows what the look renders right now; use it to judge your previous change.
 
 # PORTAL's visual rules
 - Palette: red, black and grayscale is the "before" world; warm gold and white is the world after the drop. Follow the VJ when they ask for something else.
@@ -2256,6 +2581,7 @@ function updateVisualTool() {
                 properties: {
                   module: { type: 'string', description: 'Built-in block key or a custom block key.' },
                   blend: { type: 'string', enum: BLEND_NAMES() },
+                  image: { type: 'integer', description: 'Image slot 1-4, for blocks that use $SRC.' },
                   enabled: { type: 'boolean' },
                   values: { type: 'object', description: 'Parameter values by name; omitted ones use defaults.' },
                   expose: { type: 'object', description: 'Parameter name -> true to keep it live in Resolume.' },
@@ -2273,7 +2599,7 @@ function updateVisualTool() {
 
 // ---------- applying Claude's changes ----------
 
-const RESERVED_PARAM = new Set(['fn', 'KICK', 'ENERGY', 'HIGH']);
+const RESERVED_PARAM = new Set(['fn', 'KICK', 'ENERGY', 'HIGH', 'SRC']);
 
 function toColor(v, fallback) {
   if (typeof v === 'string' && /^#?[0-9a-f]{6}$/i.test(v)) return fromHex(v[0] === '#' ? v : '#' + v);
@@ -2379,6 +2705,7 @@ function applyVisualUpdate(input) {
           module: l.module,
           enabled: l.enabled !== false,
           blend: BLENDS[l.blend] ? l.blend : m.blend,
+          image: Math.min(4, Math.max(1, Number(l.image) | 0 || 1)),
           values: cleanValues(l.values, params),
           expose: cleanExpose(l.expose, params),
         };
@@ -2426,8 +2753,11 @@ function lookForClaude() {
     master: { values: strip(comp.master.values, MASTER_PARAMS), expose: comp.master.expose },
     layers: comp.layers.map((l) => {
       const params = layerParamList(l, comp);
-      return { module: l.module, blend: l.blend, enabled: l.enabled, values: strip(l.values, params), expose: l.expose };
+      const out = { module: l.module, blend: l.blend, enabled: l.enabled, values: strip(l.values, params), expose: l.expose };
+      if (getModule(l.module, comp).code.includes('$SRC')) out.image = l.image;
+      return out;
     }),
+    image_slots: (comp.images || []).map((im, i) => (im ? { slot: i + 1, name: im.name, w: im.w, h: im.h, transparent: im.alpha, bg: im.bg, plainBg: im.plainBg } : { slot: i + 1, empty: true })),
     custom_blocks: custom,
   };
 }
@@ -2449,7 +2779,21 @@ async function imageToAttachment(file) {
   c.height = Math.round(bmp.height * s);
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
   const url = c.toDataURL('image/jpeg', 0.85);
-  return { mediaType: 'image/jpeg', data: url.split(',')[1], url };
+  let source = null;
+  try { source = await prepareImage(file); } catch (e) {}
+  return { mediaType: 'image/jpeg', data: url.split(',')[1], url, source };
+}
+
+// Load attached pictures into image slots so Claude can animate them; returns a note for Claude.
+function placeAttachments(atts) {
+  const notes = [];
+  atts.forEach((a, i) => {
+    if (!a.source) return;
+    const slot = placeImage(a.source);
+    if (slot) notes.push(`attached image ${i + 1} is loaded in image slot ${slot}`);
+  });
+  if (notes.length) renderInspector();
+  return notes.length ? `\n\n(Image slots: ${notes.join('; ')}.)` : '';
 }
 
 // ---------- talking to Claude ----------
@@ -2513,6 +2857,7 @@ function flatSchema() {
           properties: {
             module: look.layers.items.properties.module,
             blend: look.layers.items.properties.blend,
+            image: look.layers.items.properties.image,
             enabled: { type: 'boolean' },
             values: { type: 'object', description: 'Parameter values by name; omitted ones use defaults.' },
             expose: { type: 'object', description: 'Parameter name -> true to keep it live in Resolume.' },
@@ -2585,6 +2930,7 @@ async function sendViaAccount(sample, text) {
   const imagesOk = limits.images !== false;
   const atts = chat.attachments.splice(0);
   renderThumbs();
+  const slotNote = placeAttachments(atts);
   const images = [];
   if (imagesOk) {
     atts.forEach((a) => images.push(b64ToBlob(a.data, a.mediaType)));
@@ -2594,7 +2940,7 @@ async function sendViaAccount(sample, text) {
   }
   const said = text.trim() || '(see the images)';
   const imgNote = images.length ? `\n\n(${atts.length && imagesOk ? atts.length + ' reference image(s) attached' : ''}${atts.length && imagesOk && images.length > atts.length ? ', then ' : ''}${images.length > (imagesOk ? atts.length : 0) ? 'the last image is the current preview frame' : ''}.)` : '';
-  const latest = { role: 'user', content: `${said}${imgNote}\n\n<current_look>\n${JSON.stringify(lookForClaude())}\n</current_look>` };
+  const latest = { role: 'user', content: `${said}${imgNote}${slotNote}\n\n<current_look>\n${JSON.stringify(lookForClaude())}\n</current_look>` };
 
   chatBubble('user', text.trim(), atts.map((a) => a.url));
   $('#chatInput').value = '';
@@ -2648,13 +2994,14 @@ async function sendToClaude(text) {
   if (chat.pending) content.push(...chat.pending);
   const atts = chat.attachments.splice(0);
   renderThumbs();
+  const slotNote = placeAttachments(atts);
   atts.forEach((a) => content.push({ type: 'image', source: { type: 'base64', media_type: a.mediaType, data: a.data } }));
   const withPreview = $('#chatPreview').checked && comp.layers.some((l) => l.enabled);
   if (withPreview) {
     content.push({ type: 'text', text: 'Current preview frame:' });
     content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: previewFrame() } });
   }
-  content.push({ type: 'text', text: `${text.trim() || '(see the images)'}\n\n<current_look>\n${JSON.stringify(lookForClaude())}\n</current_look>` });
+  content.push({ type: 'text', text: `${text.trim() || '(see the images)'}${slotNote}\n\n<current_look>\n${JSON.stringify(lookForClaude())}\n</current_look>` });
 
   const userMsg = { role: 'user', content };
   const historyLen = chat.messages.length;

@@ -227,6 +227,16 @@
   .dlg input, .dlg select { width: 100%; background: #0d0d10; border: 1px solid var(--line); border-radius: var(--r); padding: 8px; }
   .dlg-bar { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
   .dlg-bar button[hidden] { display: none; }
+  .slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .slot { position: relative; aspect-ratio: 1; border: 1px dashed var(--line); border-radius: var(--r); overflow: hidden; background: #0d0d10; }
+  .slot.full { border-style: solid; }
+  .slot > button:first-child { width: 100%; height: 100%; border: 0; background: none; font-size: 18px; color: var(--mute); }
+  .slot img { width: 100%; height: 100%; object-fit: cover; cursor: pointer; display: block; }
+  .slot span { position: absolute; left: 4px; bottom: 2px; font-size: 10px; color: #fff; text-shadow: 0 0 3px #000; pointer-events: none; }
+  .slot .x { position: absolute; top: 2px; right: 2px; padding: 0 4px; font-size: 10px; line-height: 14px; background: rgba(0,0,0,.7); }
+  .imgsel { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 12px; color: var(--mute); }
+  .imgsel select { flex: 1; }
+  #recBtn.rec { background: #b3121a; border-color: #b3121a; color: #fff; }
   #toast {
     position: fixed; left: 50%; bottom: 64px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
     background: #f1efe9; color: #111; padding: 9px 14px; border-radius: 20px; font-weight: 600; transition: 0.2s; z-index: 60;
@@ -252,6 +262,7 @@
     <div class="spacer"></div>
     <button id="codeBtn">View ISF code</button>
     <button id="pngBtn">Save still (PNG)</button>
+    <button id="recBtn" title="Record a clip of the preview at full output size">Record video</button>
     <button id="exportBtn" class="primary">Export for Wire (.fs)</button>
   </header>
 
@@ -261,6 +272,11 @@
         <h3>Layers <button id="addLayer">+ Add layer</button></h3>
         <ul id="layerList"></ul>
         <p class="hint">Top of the list draws on top. Up to 8 layers.</p>
+      </section>
+      <section>
+        <h3>Images</h3>
+        <div id="imageSlots" class="slots"></div>
+        <p class="hint">Load photos or artwork to animate them. Add an <b>Image</b> layer, or ask Claude. Images you attach in the chat land here too.</p>
       </section>
       <section>
         <h3>Sound (preview)</h3>
