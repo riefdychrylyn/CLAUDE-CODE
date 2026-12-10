@@ -1,0 +1,1913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PORTAL Visual Lab</title>
+<style>
+  :root {
+    --bg: #0b0b0d;
+    --panel: #131316;
+    --panel2: #1a1a1e;
+    --line: #26262c;
+    --text: #e9e7e3;
+    --mute: #8c8a86;
+    --accent: #ff3b2f;
+    --accent-dim: #5a1915;
+    --pin: #f2b33d;
+    --r: 6px;
+    font-family: ui-sans-serif, -apple-system, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+    font-size: 13px;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button {
+    background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r);
+    padding: 6px 10px; cursor: pointer; white-space: nowrap;
+  }
+  button:hover { border-color: #3a3a42; background: #202026; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover { background: #ff5247; }
+  select, input[type=text] {
+    background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r); padding: 6px 8px;
+  }
+
+  .app { display: grid; grid-template-rows: 52px 1fr; height: 100%; }
+  header.top {
+    display: flex; align-items: center; gap: 10px; padding: 0 14px;
+    border-bottom: 1px solid var(--line); background: var(--panel);
+  }
+  .brand { font-weight: 800; letter-spacing: 0.22em; font-size: 13px; }
+  .brand span { font-weight: 400; letter-spacing: 0.08em; color: var(--mute); margin-left: 6px; }
+  #compName { width: 260px; font-weight: 600; }
+  .spacer { flex: 1; }
+  details.menu { position: relative; }
+  details.menu summary {
+    list-style: none; cursor: pointer; padding: 6px 10px; border: 1px solid var(--line);
+    border-radius: var(--r); background: var(--panel2);
+  }
+  details.menu summary::-webkit-details-marker { display: none; }
+  details.menu .menu-body {
+    position: absolute; top: 36px; left: 0; z-index: 20; min-width: 200px; display: flex; flex-direction: column;
+    background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r); padding: 4px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+  }
+  .menu-body button, .menu-body label.filebtn {
+    text-align: left; border: 0; background: none; padding: 8px 10px; border-radius: 4px; cursor: pointer;
+  }
+  .menu-body button:hover, .menu-body label.filebtn:hover { background: #2a2a31; }
+  .menu-body input[type=file] { display: none; }
+
+  main { display: grid; grid-template-columns: 290px 1fr 360px; min-height: 0; }
+  aside { background: var(--panel); overflow-y: auto; min-height: 0; }
+  aside.left { border-right: 1px solid var(--line); }
+  aside.right { border-left: 1px solid var(--line); }
+  aside section { padding: 14px; border-bottom: 1px solid var(--line); }
+  h3 {
+    margin: 0 0 10px; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--mute);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  h3 button { text-transform: none; letter-spacing: 0; font-size: 12px; padding: 4px 10px; }
+  .hint { color: var(--mute); font-size: 11.5px; line-height: 1.45; margin: 8px 0 0; }
+
+  #layerList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  #layerList li {
+    display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: var(--r);
+    background: var(--panel2); border: 1px solid transparent; cursor: pointer;
+  }
+  #layerList li:hover { border-color: var(--line); }
+  #layerList li.sel { border-color: var(--accent); background: #1f1414; }
+  #layerList li.off .lname { opacity: 0.4; }
+  #layerList li.none { color: var(--mute); cursor: default; background: none; }
+  .eye { border: 0; background: none; padding: 0 2px; color: var(--accent); font-size: 12px; }
+  .lname { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .lname b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lname small { color: var(--mute); font-size: 11px; text-transform: capitalize; }
+  .lact { display: flex; gap: 2px; opacity: 0; transition: opacity 0.12s; }
+  #layerList li:hover .lact, #layerList li.sel .lact { opacity: 1; }
+  .lact button { padding: 2px 6px; font-size: 11px; background: none; border-color: transparent; }
+  .lact button:hover { border-color: var(--line); }
+
+  .seg { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; margin-bottom: 10px; }
+  .seg button { font-size: 12px; }
+  .seg button.on { border-color: var(--accent); background: #2a1412; }
+  .meters { display: grid; grid-template-columns: 54px 1fr; gap: 6px 8px; align-items: center; margin: 10px 0; }
+  .meters span { color: var(--mute); font-size: 11px; }
+  .meter { height: 8px; background: #000; border-radius: 4px; overflow: hidden; border: 1px solid var(--line); }
+  .meter i { display: block; height: 100%; width: 0; background: var(--accent); }
+  .meter.e i { background: #e9e7e3; }
+  .meter.h i { background: #7fa7ff; }
+  #tapBtn { width: 100%; }
+  #srcExtra audio { width: 100%; margin-top: 8px; height: 32px; }
+  #srcExtra input[type=file] { width: 100%; font-size: 12px; }
+  label.row { display: flex; gap: 8px; align-items: center; }
+  label.row select { flex: 1; min-width: 0; }
+
+  .stage { display: grid; grid-template-rows: 1fr auto 44px; min-width: 0; min-height: 0; }
+  .viewport {
+    position: relative; display: flex; align-items: center; justify-content: center; min-height: 0;
+    background: repeating-conic-gradient(#0f0f12 0% 25%, #0c0c0e 0% 50%) 50% / 24px 24px;
+  }
+  canvas { display: block; background: #000; box-shadow: 0 0 0 1px var(--line), 0 20px 60px rgba(0,0,0,0.6); }
+  .err {
+    position: absolute; left: 16px; right: 16px; bottom: 16px; padding: 10px 12px; white-space: pre-wrap;
+    font: 12px ui-monospace, Menlo, Consolas, monospace; background: #2a0e0c; border: 1px solid var(--accent);
+    border-radius: var(--r); max-height: 40%; overflow: auto;
+  }
+  .stagebar {
+    display: flex; align-items: center; gap: 10px; padding: 0 14px; border-top: 1px solid var(--line);
+    background: var(--panel); color: var(--mute); font-size: 12px;
+  }
+  .stagebar select { padding: 4px 6px; font-size: 12px; }
+  .stagebar button { padding: 4px 10px; font-size: 12px; }
+  #exposed { margin-left: auto; }
+  #exposed::before { content: 'R'; display: inline-block; margin-right: 6px; font-weight: 700; color: var(--pin); }
+
+  .insp-head { padding: 14px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; justify-content: space-between; align-items: flex-start; }
+  .insp-title { font-weight: 700; font-size: 15px; }
+  .insp-desc { color: var(--mute); font-size: 12px; margin-top: 3px; line-height: 1.4; }
+  label.blend { display: flex; flex-direction: column; gap: 4px; color: var(--mute); font-size: 11px; }
+  label.blend select { padding: 4px 6px; color: var(--text); }
+  .grp { border-bottom: 1px solid var(--line); padding: 4px 14px 10px; }
+  .grp summary {
+    cursor: pointer; padding: 8px 0; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--mute);
+  }
+  .empty { padding: 40px 20px; text-align: center; color: var(--mute); }
+  #inspector > .hint { padding: 0 14px 14px; }
+
+  .prow { display: grid; grid-template-columns: 20px 1fr 118px 52px; align-items: center; gap: 6px; min-height: 30px; }
+  .prow.nopin { grid-template-columns: 1fr 118px 40px; }
+  aside.left .prow { grid-template-columns: 20px 1fr 92px 40px; }
+  aside.left .prow.nopin { grid-template-columns: 1fr 112px 40px; }
+  .prow label { color: #cfccc6; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prow .val { text-align: right; color: var(--mute); font: 11px ui-monospace, Menlo, Consolas, monospace; }
+  .pin {
+    width: 20px; height: 20px; padding: 0; font-size: 10px; font-weight: 700; color: #55534f;
+    background: none; border: 1px solid var(--line); border-radius: 4px;
+  }
+  .pin.on { color: #111; background: var(--pin); border-color: var(--pin); }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  input[type=color] { width: 100%; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; cursor: pointer; }
+  input.toggle { justify-self: start; width: 16px; height: 16px; accent-color: var(--accent); }
+
+  .modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.65); display: flex; align-items: center; justify-content: center; z-index: 50;
+  }
+  .modal[hidden], .drawer[hidden], .err[hidden] { display: none; }
+  .modal-box {
+    width: min(860px, 92vw); max-height: 86vh; overflow: auto; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 18px;
+  }
+  .modal-box h2 { margin: 0 0 14px; font-size: 16px; display: flex; justify-content: space-between; align-items: center; }
+  #pickerGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .card { text-align: left; padding: 12px; display: flex; flex-direction: column; gap: 5px; white-space: normal; min-height: 82px; }
+  .card b { font-size: 13px; }
+  .card span { color: var(--mute); font-size: 12px; line-height: 1.4; }
+  .card:hover { border-color: var(--accent); }
+
+  .drawer {
+    height: 42vh; display: flex; flex-direction: column; min-height: 0;
+    background: var(--panel); border-top: 1px solid var(--line);
+  }
+  .drawer-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); color: var(--mute); font-size: 12px; }
+  .drawer textarea {
+    flex: 1; resize: none; border: 0; background: #0d0d10; padding: 12px; color: #d8d6d0;
+    font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; outline: none;
+  }
+  #toast {
+    position: fixed; left: 50%; bottom: 64px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+    background: #f1efe9; color: #111; padding: 9px 14px; border-radius: 20px; font-weight: 600; transition: 0.2s; z-index: 60;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">PORTAL<span>Visual Lab</span></div>
+    <input id="compName" type="text" spellcheck="false" aria-label="Look name">
+    <select id="presetSel" aria-label="Load a look"></select>
+    <details class="menu">
+      <summary>Look ▾</summary>
+      <div class="menu-body">
+        <button id="saveLook">Save to my looks</button>
+        <button id="deleteLook">Delete a saved look…</button>
+        <button id="downloadLook">Download look file (.json)</button>
+        <label class="filebtn">Open look file…<input id="openLook" type="file" accept=".json,application/json"></label>
+      </div>
+    </details>
+    <div class="spacer"></div>
+    <button id="codeBtn">View ISF code</button>
+    <button id="pngBtn">Save still (PNG)</button>
+    <button id="exportBtn" class="primary">Export for Wire (.fs)</button>
+  </header>
+
+  <main>
+    <aside class="left">
+      <section>
+        <h3>Layers <button id="addLayer">+ Add layer</button></h3>
+        <ul id="layerList"></ul>
+        <p class="hint">Top of the list draws on top. Up to 8 layers.</p>
+      </section>
+      <section>
+        <h3>Sound (preview)</h3>
+        <div class="seg" id="srcSeg">
+          <button data-src="off">Manual</button>
+          <button data-src="pulse">Test pulse</button>
+          <button data-src="mic">Mic / line in</button>
+          <button data-src="file">Audio file</button>
+        </div>
+        <div id="srcExtra"></div>
+        <div class="meters">
+          <span>Kick</span><div class="meter"><i id="mKick"></i></div>
+          <span>Energy</span><div class="meter e"><i id="mEnergy"></i></div>
+          <span>Highs</span><div class="meter h"><i id="mHighs"></i></div>
+        </div>
+        <button id="tapBtn">Tap kick (Space)</button>
+        <p class="hint">These three signals become the Kick, Energy and Highs inputs that you link to audio in Arena.</p>
+      </section>
+      <section>
+        <h3>Master</h3>
+        <div id="masterParams"></div>
+      </section>
+    </aside>
+
+    <section class="stage">
+      <div class="viewport" id="viewport">
+        <canvas id="c"></canvas>
+        <div id="err" class="err" hidden></div>
+      </div>
+<div id="codeDrawer" class="drawer" hidden>
+        <div class="drawer-bar">
+          <b style="color:var(--text)">ISF shader</b>
+          <span>This is exactly what Export saves.</span>
+          <label style="margin-left:auto"><input type="checkbox" id="exposeAll"> Expose every control (big panel in Resolume)</label>
+          <button id="copyCode">Copy</button>
+          <button id="codeClose">Close</button>
+        </div>
+        <textarea id="codeText" readonly spellcheck="false"></textarea>
+      </div>
+      <div class="stagebar">
+        <span>Output</span>
+        <select id="sizeSel" aria-label="Output size"></select>
+        <span>Preview</span>
+        <select id="qualSel" aria-label="Preview quality">
+          <option value="1">Full res</option>
+          <option value="0.5">Half res</option>
+          <option value="0.25">Quarter res</option>
+        </select>
+        <button id="pauseBtn">Pause</button>
+        <span id="fps"></span>
+        <span id="exposed"></span>
+      </div>
+    </section>
+
+    <aside class="right" id="inspector"></aside>
+  </main>
+</div>
+
+<div id="picker" class="modal" hidden>
+  <div class="modal-box">
+    <h2>Add a layer <button id="pickerClose">Close</button></h2>
+    <div id="pickerGrid"></div>
+  </div>
+</div>
+
+
+<div id="toast"></div>
+
+<script>
+// PORTAL Visual Lab — building blocks.
+// Each module is a GLSL function `vec4 $fn(vec2 uv)` returning colour + coverage.
+// Tokens: $name -> this layer's parameter, $KICK / $ENERGY / $HIGH -> audio inputs
+// scaled by the layer's Reactivity, $fn -> the generated function name.
+
+const C = (r, g, b) => [r, g, b];
+
+const MODULES = {
+  tunnel: {
+    name: 'Tunnel Lines', blend: 'screen',
+    desc: 'Red and white lines racing to a vanishing point.',
+    params: [
+      { name: 'speed', label: 'Speed', type: 'float', def: 0.6, min: 0, max: 3 },
+      { name: 'lines', label: 'Line Count', type: 'float', def: 56, min: 6, max: 160 },
+      { name: 'width', label: 'Line Width', type: 'float', def: 0.16, min: 0.02, max: 0.7 },
+      { name: 'streak', label: 'Streak Length', type: 'float', def: 0.4, min: 0.05, max: 1 },
+      { name: 'whiteMix', label: 'Accent Lines', type: 'float', def: 0.3, min: 0, max: 1 },
+      { name: 'cx', label: 'Vanish X', type: 'float', def: 0.5, min: 0, max: 1 },
+      { name: 'cy', label: 'Vanish Y', type: 'float', def: 0.5, min: 0, max: 1 },
+      { name: 'colA', label: 'Line Colour', type: 'color', def: C(0.95, 0.05, 0.04) },
+      { name: 'colB', label: 'Accent Colour', type: 'color', def: C(1, 1, 1) },
+      { name: 'reverse', label: 'Fly Outward', type: 'bool', def: false },
+    ],
+    code: `
+vec4 $fn(vec2 uv) {
+  float aspect = RENDERSIZE.x / RENDERSIZE.y;
+  vec2 p = uv - vec2($cx, $cy);
+  p.x *= aspect;
+  float r = length(p);
+  float a = atan(p.y, p.x);
+  float n = floor($lines);
+  float seg = (a / 6.2831853 + 0.5) * n;
+  float id = floor(seg);
+  float f = fract(seg);
+  float rnd = h11(id);
+  float rnd2 = h11(id + 17.0);
+  float w = $width * 0.5 * (1.0 + $KICK * 0.8);
+  float line = 1.0 - smoothstep(w * 0.35, w, abs(f - 0.5));
+  float dir = $reverse ? -1.0 : 1.0;
+  float z = 0.35 / max(r, 0.0001);
+  float s = fract(z * (0.6 + rnd * 0.8) + rnd * 13.0 - TIME * $speed * (0.5 + rnd) * dir);
+  if ($reverse) { s = 1.0 - s; }
+  float streak = smoothstep(1.0 - $streak, 1.0, s);
+  vec3 lc = mix($colA.rgb, $colB.rgb, step(rnd2, $whiteMix));
+  float b = line * streak * (0.35 + 0.9 * $ENERGY) + line * 0.05 + line * $KICK * 0.55;
+  vec3 col = lc * b * smoothstep(0.0, 0.12, r);
+  col += mix($colA.rgb, $colB.rgb, 0.5) * exp(-r * 9.0) * (0.15 + 0.85 * $KICK) * (0.4 + $ENERGY);
+  return toA(col);
+}`,
+  },
+
+  lasers: {
+    name: 'Laser Fan', blend: 'screen',
+    desc: 'Beams fanning out from a point, sweeping side to side.',
+    params: [
+      { name: 'count', label: 'Beams', type: 'float', def: 9, min: 1, max: 16 },
+      { name: 'spread', label: 'Spread', type: 'float', def: 1.6, min: 0, max: 3.1 },
+      { name: 'sweep', label: 'Sweep Amount', type: 'float', def: 0.35, min: 0, max: 1.5 },
+      { name: 'sweepSpeed', label: 'Sweep Speed', type: 'float', def: 0.6, min: 0, max: 4 },
+      { name: 'phase', label: 'Beam Offset', type: 'float', def: 0.5, min: 0, max: 3 },
+      { name: 'width', label: 'Beam Width', type: 'float', def: 1, min: 0.2, max: 6 },
+      { name: 'haze', label: 'Haze', type: 'float', def: 0.5, min: 0, max: 1 },
+      { name: 'reach', label: 'Reach', type: 'float', def: 1.4, min: 0.2, max: 3 },
+      { name: 'cx', label: 'Origin X', type: 'float', def: 0.5, min: 0, max: 1 },
+      { name: 'cy', label: 'Origin Y', type: 'float', def: 0.1, min: -0.5, max: 1.5 },
+      { name: 'color', label: 'Beam Colour', type: 'color', def: C(1, 0.08, 0.06) },
+    ],
+    code: `
+vec4 $fn(vec2 uv) {
+  float aspect = RENDERSIZE.x / RENDERSIZE.y;
+  vec2 p = uv - vec2($cx, $cy);
+  p.x *= aspect;
+  float r = length(p);
+  float a = atan(p.x, p.y);
+  float n = floor($count);
+  float w = $width * 0.004 * (1.0 + $KICK);
+  float acc = 0.0;
+  for (int i = 0; i < 16; i++) {
+    if (float(i) >= n) { break; }
+    float fi = n > 1.0 ? float(i) / (n - 1.0) - 0.5 : 0.0;
+    float ba = fi * $spread + sin(TIME * $sweepSpeed + float(i) * $phase) * $sweep;
+    float da = abs(a - ba);
+    float d = sin(min(da, 1.5707)) * r;
+    float beam = exp(-d * d / (w * w)) + exp(-d / (w * 10.0)) * 0.12 * $haze;
+    acc += beam * step(da, 1.5707);
+  }
+  float fall = 1.0 - smoothstep(0.0, $reach, r) * 0.85;
+  vec3 col = $color.rgb * acc * fall * (0.45 + 0.8 * $ENERGY + 0.6 * $KICK);
+  col += $color.rgb * exp(-r * 20.0) * (0.3 + $KICK);
+  return toA(col);
+}`,
+  },
+
+  grid: {
+    name: 'Grid Glitch', blend: 'screen',
+    desc: 'Cold grayscale perspective wireframe that fractures.',
+    params: [
+      { name: 'speed', label: 'Speed', type: 'float', def: 0.35, min: 0, max: 3 },
+      { name: 'density', label: 'Grid Density', type: 'float', def: 1.2, min: 0.3, max: 5 },
+      { name: 'lineW', label: 'Line Width', type: 'float', def: 1, min: 0.2, max: 4 },
+      { name: 'depth', label: 'Perspective', type: 'float', def: 0.6, min: 0.1, max: 2 },
+      { name: 'glitch', label: 'Glitch Amount', type: 'float', def: 0.3, min: 0, max: 1 },
+      { name: 'rate', label: 'Glitch Rate', type: 'float', def: 8, min: 1, max: 30 },
+      { name: 'bands', label: 'Glitch Bands', type: 'float', def: 24, min: 4, max: 80 },
+      { name: 'dropout', label: 'Cell Dropout', type: 'float', def: 0.15, min: 0, max: 0.9 },
+      { name: 'grain', label: 'Grain', type: 'float', def: 0.08, min: 0, max: 0.5 },
+      { name: 'tint', label: 'Tint', type: 'color', def: C(0.82, 0.88, 1) },
+    ],
+    code: `
+vec4 $fn(vec2 uv) {
+  float aspect = RENDERSIZE.x / RENDERSIZE.y;
+  vec2 p = uv - 0.5;
+  p.x *= aspect;
+  float g = clamp($glitch + $KICK * 0.6, 0.0, 1.5);
+  float tStep = floor(TIME * $rate);
+  float band = floor(uv.y * $bands);
+  float active = step(1.0 - g * 0.45, h21(vec2(band, tStep)));
+  p.x += active * (h21(vec2(band + 3.1, tStep)) - 0.5) * 0.35 * g;
+  float ay = max(abs(p.y), 0.004);
+  float z = $depth / ay;
+  vec2 gp = vec2(p.x * z, z + TIME * $speed * 2.0) * $density;
+  vec2 gf = abs(fract(gp) - 0.5);
+  float wz = clamp($lineW * 0.012 * z * $density, 0.0, 0.5);
+  float grid = max(1.0 - smoothstep(0.0, wz, 0.5 - gf.x), 1.0 - smoothstep(0.0, wz, 0.5 - gf.y));
+  grid *= step($dropout * (0.5 + g), h21(floor(gp) + tStep * 0.37));
+  grid *= exp(-z * 0.08);
+  float v = grid * (0.45 + 0.8 * $ENERGY) + exp(-ay * 22.0) * (0.25 + 0.5 * $ENERGY) + $KICK * 0.25 * grid;
+  float inv = active * step(0.75, h21(vec2(floor(uv.x * 12.0), band + tStep)));
+  v = mix(v, 1.0 - v, inv * g * 0.8);
+  v += (h21(uv * RENDERSIZE + fract(TIME) * 91.0) - 0.5) * $grain * (1.0 + $HIGH * 2.0);
+  return toA(clamp(v, 0.0, 1.0) * $tint.rgb);
+}`,
+  },
+
+  mark: {
+    name: 'Portal Mark', blend: 'screen',
+    desc: 'The gold ring with a doorway inside. Door / signal / threshold only.',
+    params: [
+      { name: 'size', label: 'Size', type: 'float', def: 0.3, min: 0.05, max: 0.9 },
+      { name: 'thick', label: 'Line Thickness', type: 'float', def: 0.012, min: 0.002, max: 0.06 },
+      { name: 'glow', label: 'Glow', type: 'float', def: 0.5, min: 0, max: 1 },
+      { name: 'doorLight', label: 'Light Through Door', type: 'float', def: 0.25, min: 0, max: 1 },
+      { name: 'pulseRate', label: 'Auto Pulse Rate', type: 'float', def: 0.5, min: 0, max: 6 },
+      { name: 'pulseDepth', label: 'Auto Pulse Depth', type: 'float', def: 0.3, min: 0, max: 1 },
+      { name: 'reveal', label: 'Reveal (draw on)', type: 'float', def: 1, min: 0, max: 1 },
+      { name: 'whiteOut', label: 'White Out (threshold)', type: 'float', def: 0, min: 0, max: 1 },
+      { name: 'gold', label: 'Gold', type: 'color', def: C(1, 0.72, 0.26) },
+    ],
+    code: `
+vec4 $fn(vec2 uv) {
+  float aspect = RENDERSIZE.x / RENDERSIZE.y;
+  vec2 p = uv - 0.5;
+  p.x *= aspect;
+  float pulse = clamp((0.5 + 0.5 * sin(TIME * $pulseRate * 6.2831853)) * $pulseDepth + $KICK, 0.0, 1.5);
+  float R = $size * 0.5 * (1.0 + pulse * 0.06);
+  float r = length(p);
+  float ang = atan(p.x, p.y) / 6.2831853 + 0.5;
+  float dRing = mix(1.0, abs(r - R) - $thick, step(ang, $reveal));
+  float dw = R * 0.36;
+  float doorBottom = -R * 0.62;
+  float archY = R * 0.12;
+  float dFill = min(sdBox(p - vec2(0.0, (doorBottom + archY) * 0.5), vec2(dw, (archY - doorBottom) * 0.5)),
+                    length(p - vec2(0.0, archY)) - dw);
+  float doorReveal = smoothstep(0.55, 1.0, $reveal);
+  float dDoor = mix(1.0, abs(dFill) - $thick * 0.8, step(0.001, doorReveal));
+  float d = min(dRing, dDoor);
+  float px = 1.5 / RENDERSIZE.y;
+  float stroke = 1.0 - smoothstep(0.0, px, d);
+  float halo = exp(-max(d, 0.0) * mix(120.0, 14.0, $glow)) * (0.3 + $glow);
+  float inner = (1.0 - smoothstep(-px, px, dFill)) * $doorLight * doorReveal;
+  float shimmer = 0.85 + 0.15 * sin(ang * 18.85 - TIME * 2.0);
+  vec3 col = $gold.rgb * (stroke * 1.2 + halo * (0.6 + pulse)) * shimmer * (0.6 + 0.6 * $ENERGY);
+  col += mix($gold.rgb, vec3(1.0), 0.4) * inner * (0.6 + 0.6 * pulse);
+  col += vec3(1.0) * stroke * pulse * 0.25;
+  float flood = 1.0 - smoothstep($whiteOut * 1.6 - 0.25, $whiteOut * 1.6, r);
+  col = mix(col, vec3(1.0), clamp($whiteOut * 1.2, 0.0, 1.0) * max(flood, stroke));
+  col += vec3(1.0, 0.95, 0.85) * flood * $whiteOut;
+  return toA(col);
+}`,
+  },
+
+  sparks: {
+    name: 'Spark Burst', blend: 'screen',
+    desc: 'White radial spike explosion. Loops on its own or fires on the kick.',
+    params: [
+      { name: 'onKick', label: 'Fire On Kick', type: 'bool', def: false },
+      { name: 'auto', label: 'Auto Loop', type: 'bool', def: true },
+      { name: 'rate', label: 'Auto Rate', type: 'float', def: 0.6, min: 0.1, max: 4 },
+      { name: 'burst', label: 'Manual Burst', type: 'float', def: 0, min: 0, max: 1 },
+      { name: 'spikes', label: 'Spike Count', type: 'float', def: 90, min: 8, max: 240 },
+      { name: 'len', label: 'Spike Length', type: 'float', def: 0.9, min: 0.1, max: 1.8 },
+      { name: 'width', label: 'Spike Width', type: 'float', def: 0.8, min: 0.1, max: 4 },
+      { name: 'core', label: 'Core Flash', type: 'float', def: 0.7, min: 0, max: 1 },
+      { name: 'cx', label: 'Centre X', type: 'float', def: 0.5, min: 0, max: 1 },
+      { name: 'cy', label: 'Centre Y', type: 'float', def: 0.5, min: 0, max: 1 },
+      { name: 'color', label: 'Spark Colour', type: 'color', def: C(1, 1, 1) },
+    ],
+    code: `
+vec4 $fn(vec2 uv) {
+  float aspect = RENDERSIZE.x / RENDERSIZE.y;
+  vec2 p = uv - vec2($cx, $cy);
+  p.x *= aspect;
+  float r = length(p);
+  float a = atan(p.y, p.x);
+  float prog = clamp($burst, 0.0, 1.0);
+  float fade = prog;
+  float seed = 0.0;
+  if ($onKick) {
+    prog = clamp($KICK, 0.0, 1.0);
+    fade = prog;
+  } else if ($auto) {
+    float t = TIME * $rate;
+    seed = floor(t);
+    prog = 1.0 - pow(1.0 - fract(t), 3.0);
+    fade = 1.0 - smoothstep(0.35, 1.0, fract(t));
+  }
+  float n = floor($spikes);
+  float seg = (a / 6.2831853 + 0.5) * n;
+  float id = floor(seg);
+  float rnd = h11(id + seed * 13.0);
+  float rnd2 = h11(id * 3.7 + seed * 7.0);
+  float f = fract(seg) - 0.5 - (rnd2 - 0.5) * 0.5;
+  float len = $len * prog * (0.25 + 0.75 * rnd);
+  float along = clamp(r / max(len, 0.0001), 0.0, 1.0);
+  float d = abs(f) / n * 6.2831853 * r;
+  float wpx = $width * 0.004 * (1.0 - along) + 0.0005;
+  float spike = (1.0 - smoothstep(0.0, wpx, d)) * step(r, len) * (0.4 + 0.6 * (1.0 - along));
+  float core = exp(-r * mix(30.0, 6.0, prog)) * $core;
+  return toA($color.rgb * (spike * (1.4 + $HIGH) + core) * fade);
+}`,
+  },
+
+  embers: {
+    name: 'Embers', blend: 'screen',
+    desc: 'Warm embers and fireflies rising over an optional gradient.',
+    params: [
+      { name: 'density', label: 'Density', type: 'float', def: 0.45, min: 0, max: 1 },
+      { name: 'rise', label: 'Rise Speed', type: 'float', def: 0.25, min: 0, max: 2 },
+      { name: 'sway', label: 'Sway', type: 'float', def: 0.3, min: 0, max: 1 },
+      { name: 'esize', label: 'Ember Size', type: 'float', def: 1, min: 0.3, max: 3 },
+      { name: 'bg', label: 'Gradient Amount', type: 'float', def: 0, min: 0, max: 1 },
+      { name: 'colA', label: 'Ember Colour A', type: 'color', def: C(1, 0.68, 0.22) },
+      { name: 'colB', label: 'Ember Colour B', type: 'color', def: C(1, 0.42, 0.45) },
+      { name: 'bgLow', label: 'Gradient Bottom', type: 'color', def: C(0.55, 0.18, 0.12) },
+      { name: 'bgHigh', label: 'Gradient Top', type: 'color', def: C(0.08, 0.02, 0.04) },
+    ],
+    code: `
+vec4 $fn(vec2 uv) {
+  float aspect = RENDERSIZE.x / RENDERSIZE.y;
+  vec3 col = mix($bgLow.rgb, $bgHigh.rgb, smoothstep(0.0, 1.0, uv.y)) * $bg * (0.7 + 0.3 * $ENERGY + 0.2 * $KICK);
+  vec3 em = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    float L = float(i);
+    vec2 gp = vec2(uv.x * aspect, uv.y) * (6.0 + L * 5.0);
+    gp.y -= TIME * $rise * (1.5 + L * 0.8);
+    gp.x += sin(TIME * 0.3 + L * 1.7 + uv.y * 3.0) * $sway * 0.6;
+    vec2 id = floor(gp);
+    vec2 f = fract(gp) - 0.5;
+    float r1 = h21(id + L * 7.13);
+    float r2 = h21(id * 1.7 + L * 3.1);
+    float r3 = h21(id * 2.3 + L * 9.7);
+    vec2 off = vec2(r2 - 0.5, r3 - 0.5) * 0.55;
+    off.x += sin(TIME * (0.8 + r2) + r3 * 6.28) * 0.12 * $sway;
+    float d = length(f - off);
+    float sz = mix(0.025, 0.07, r2) * $esize * (1.0 + $KICK * 0.6);
+    float glow = exp(-d * d / (sz * sz) * 3.0) + exp(-d / (sz * 3.0)) * 0.25;
+    float flicker = 0.6 + 0.4 * sin(TIME * (2.0 + r3 * 5.0) + r1 * 20.0);
+    em += mix($colA.rgb, $colB.rgb, r3) * glow * flicker * step(1.0 - $density, r1) * (1.0 - L * 0.18);
+  }
+  em *= 0.55 + 0.7 * $ENERGY + 0.6 * $KICK + 0.3 * $HIGH;
+  vec4 o = toA(col + em);
+  o.a = max(o.a, $bg);
+  return o;
+}`,
+  },
+
+  wash: {
+    name: 'Colour Wash', blend: 'normal',
+    desc: 'Soft slow texture for the canopy. Story Cue runs cool > red > gold/white > warm gold.',
+    params: [
+      { name: 'cue', label: 'Story Cue', type: 'float', def: 0, min: 0, max: 1 },
+      { name: 'bright', label: 'Brightness', type: 'float', def: 0.6, min: 0, max: 1.5 },
+      { name: 'tex', label: 'Texture', type: 'float', def: 0.5, min: 0, max: 1 },
+      { name: 'scale', label: 'Texture Scale', type: 'float', def: 1.2, min: 0.3, max: 4 },
+      { name: 'drift', label: 'Drift Speed', type: 'float', def: 0.06, min: 0, max: 0.5 },
+      { name: 'pull', label: 'Pull To Centre', type: 'float', def: 0, min: 0, max: 1 },
+      { name: 'flood', label: 'Flood (full wash)', type: 'float', def: 0, min: 0, max: 1 },
+      { name: 'c0', label: 'Cue 1 · Cool', type: 'color', def: C(0.32, 0.42, 0.58) },
+      { name: 'c1', label: 'Cue 2 · Red', type: 'color', def: C(0.78, 0.06, 0.04) },
+      { name: 'c2', label: 'Cue 3 · Gold/White', type: 'color', def: C(1, 0.9, 0.72) },
+      { name: 'c3', label: 'Cue 4 · Warm Gold', type: 'color', def: C(1, 0.58, 0.18) },
+    ],
+    code: `
+vec4 $fn(vec2 uv) {
+  float aspect = RENDERSIZE.x / RENDERSIZE.y;
+  vec2 p = uv - 0.5;
+  p.x *= aspect;
+  float r = length(p);
+  float x = clamp($cue, 0.0, 1.0) * 3.0;
+  vec3 cc = mix($c0.rgb, $c1.rgb, clamp(x, 0.0, 1.0));
+  cc = mix(cc, $c2.rgb, clamp(x - 1.0, 0.0, 1.0));
+  cc = mix(cc, $c3.rgb, clamp(x - 2.0, 0.0, 1.0));
+  vec2 q = p * $scale;
+  float ph = fract(TIME * $drift * $pull * 1.5);
+  vec2 flow = vec2(TIME * $drift, -TIME * $drift * 0.7);
+  float n = mix(fbm4(q * exp2(ph) + flow), fbm4(q * exp2(ph - 1.0) + flow), ph);
+  float n2 = fbm4(q * 0.5 + n * 1.5 + TIME * $drift * 0.5);
+  float t = mix(1.0, 0.45 + 0.9 * n2, $tex);
+  float centre = mix(1.0, (1.0 - smoothstep(0.0, 1.1, r)) * 1.5, $pull);
+  vec3 col = cc * $bright * t * centre * (0.7 + 0.3 * $ENERGY + 0.25 * $KICK);
+  col = mix(col, cc * 1.1, $flood);
+  return vec4(col, 1.0);
+}`,
+  },
+
+  gradient: {
+    name: 'Gradient', blend: 'normal',
+    desc: 'Two-colour background gradient. Can repeat and scroll.',
+    params: [
+      { name: 'colA', label: 'Colour A', type: 'color', def: C(0.45, 0.04, 0.08) },
+      { name: 'colB', label: 'Colour B', type: 'color', def: C(0.02, 0.0, 0.02) },
+      { name: 'angle', label: 'Angle', type: 'float', def: 90, min: 0, max: 360 },
+      { name: 'repeat', label: 'Repeat', type: 'float', def: 1, min: 1, max: 12 },
+      { name: 'scroll', label: 'Scroll Speed', type: 'float', def: 0, min: -2, max: 2 },
+      { name: 'radial', label: 'Radial', type: 'bool', def: false },
+    ],
+    code: `
+vec4 $fn(vec2 uv) {
+  float aspect = RENDERSIZE.x / RENDERSIZE.y;
+  vec2 p = uv - 0.5;
+  p.x *= aspect;
+  float an = radians($angle);
+  float t = $radial ? length(p) * 1.4 : dot(p, vec2(cos(an), sin(an))) + 0.5;
+  t = t * $repeat - TIME * $scroll;
+  float k = 0.5 - 0.5 * cos(t * 3.14159265);
+  vec3 col = mix($colA.rgb, $colB.rgb, k) * (0.8 + 0.25 * $ENERGY + 0.2 * $KICK);
+  return vec4(col, 1.0);
+}`,
+  },
+
+  rings: {
+    name: 'Pulse Rings', blend: 'screen',
+    desc: 'Concentric rings or polygons expanding from the centre.',
+    params: [
+      { name: 'sides', label: 'Sides (0 = circle)', type: 'float', def: 0, min: 0, max: 8 },
+      { name: 'density', label: 'Ring Count', type: 'float', def: 6, min: 1, max: 30 },
+      { name: 'speed', label: 'Speed', type: 'float', def: 0.4, min: -3, max: 3 },
+      { name: 'thick', label: 'Thickness', type: 'float', def: 0.05, min: 0.005, max: 0.45 },
+      { name: 'reach', label: 'Fade Distance', type: 'float', def: 1, min: 0.1, max: 2 },
+      { name: 'colA', label: 'Colour A', type: 'color', def: C(1, 0.1, 0.08) },
+      { name: 'colB', label: 'Colour B', type: 'color', def: C(1, 1, 1) },
+      { name: 'alt', label: 'Alternate Colours', type: 'float', def: 0.3, min: 0, max: 1 },
+    ],
+    code: `
+vec4 $fn(vec2 uv) {
+  float aspect = RENDERSIZE.x / RENDERSIZE.y;
+  vec2 p = uv - 0.5;
+  p.x *= aspect;
+  float d = length(p);
+  float sd = floor($sides);
+  if (sd >= 3.0) {
+    float a = atan(p.x, p.y);
+    float s = 6.2831853 / sd;
+    d = cos(floor(0.5 + a / s) * s - a) * length(p);
+  }
+  float x = d * $density - TIME * $speed;
+  float w = $thick * (1.0 + $KICK * 1.5);
+  float ring = 1.0 - smoothstep(w, w + 0.02 * $density, abs(fract(x) - 0.5));
+  vec3 c = mix($colA.rgb, $colB.rgb, step(0.5, mod(floor(x), 2.0)) * $alt);
+  vec3 col = c * ring * (1.0 - smoothstep(0.0, $reach, d)) * (0.5 + 0.8 * $ENERGY + 0.5 * $KICK);
+  return toA(col);
+}`,
+  },
+
+  bars: {
+    name: 'Light Bars', blend: 'screen',
+    desc: 'Moving bars with flicker. Good for LED walls and strobing.',
+    params: [
+      { name: 'count', label: 'Bar Count', type: 'float', def: 12, min: 1, max: 64 },
+      { name: 'duty', label: 'Bar Width', type: 'float', def: 0.35, min: 0.02, max: 0.98 },
+      { name: 'angle', label: 'Angle', type: 'float', def: 0, min: 0, max: 180 },
+      { name: 'speed', label: 'Speed', type: 'float', def: 0.3, min: -4, max: 4 },
+      { name: 'flicker', label: 'Flicker', type: 'float', def: 0.3, min: 0, max: 1 },
+      { name: 'flickRate', label: 'Flicker Rate', type: 'float', def: 8, min: 1, max: 30 },
+      { name: 'colA', label: 'Colour A', type: 'color', def: C(1, 1, 1) },
+      { name: 'colB', label: 'Colour B', type: 'color', def: C(1, 0.08, 0.06) },
+    ],
+    code: `
+vec4 $fn(vec2 uv) {
+  float aspect = RENDERSIZE.x / RENDERSIZE.y;
+  vec2 p = uv - 0.5;
+  p.x *= aspect;
+  float an = radians($angle);
+  float x = dot(p, vec2(cos(an), sin(an))) * $count + TIME * $speed;
+  float id = floor(x);
+  float f = fract(x);
+  float soft = min(0.04, $duty * 0.4);
+  float bar = smoothstep(0.0, soft, f) * (1.0 - smoothstep($duty - soft, $duty, f));
+  float on = mix(1.0, step(0.5, h11(id * 1.37 + floor(TIME * $flickRate))), clamp($flicker + $HIGH * 0.5, 0.0, 1.0));
+  vec3 col = mix($colA.rgb, $colB.rgb, mod(id, 2.0)) * bar * on * (0.4 + 0.8 * $ENERGY + 0.6 * $KICK);
+  return toA(col);
+}`,
+  },
+
+  crt: {
+    name: 'CRT Static', blend: 'screen',
+    desc: 'Stacked screens of static with scanlines and a rolling bar. Kick tears it.',
+    params: [
+      { name: 'sx', label: 'Screens Across', type: 'float', def: 3, min: 1, max: 8 },
+      { name: 'sy', label: 'Screens Down', type: 'float', def: 2, min: 1, max: 6 },
+      { name: 'bezel', label: 'Bezel', type: 'float', def: 0.06, min: 0, max: 0.25 },
+      { name: 'amount', label: 'Static', type: 'float', def: 0.8, min: 0, max: 1 },
+      { name: 'scan', label: 'Scanlines', type: 'float', def: 0.5, min: 0, max: 1 },
+      { name: 'lineDensity', label: 'Scanline Density', type: 'float', def: 240, min: 60, max: 720 },
+      { name: 'roll', label: 'Roll Bar Speed', type: 'float', def: 0.3, min: 0, max: 2 },
+      { name: 'curve', label: 'Curvature', type: 'float', def: 0.15, min: 0, max: 0.5 },
+      { name: 'tint', label: 'Tint', type: 'color', def: C(0.9, 0.95, 1) },
+    ],
+    code: `
+vec4 $fn(vec2 uv) {
+  vec2 grid = vec2(floor($sx), floor($sy));
+  vec2 sid = floor(uv * grid);
+  vec2 su = fract(uv * grid);
+  float sr = h21(sid + 4.0);
+  vec2 c = su * 2.0 - 1.0;
+  c *= 1.0 + $curve * dot(c, c) * 0.5;
+  vec2 cu = c * 0.5 + 0.5;
+  float b = $bezel * 0.5;
+  float mask = step(b, cu.x) * step(cu.x, 1.0 - b) * step(b, cu.y) * step(cu.y, 1.0 - b);
+  float frame = floor(TIME * 30.0);
+  float row = floor(cu.y * 40.0);
+  float tear = (h21(vec2(row, frame + sr * 10.0)) - 0.5) * $KICK * 0.25 * step(0.6, h21(vec2(row * 0.37, frame)));
+  vec2 px = floor(vec2(cu.x + tear, cu.y) * RENDERSIZE / grid * 0.5);
+  float v = mix(0.5, h21(px + frame * 1.37 + sid * 17.0), clamp($amount + $HIGH * 0.3, 0.0, 1.0));
+  v += smoothstep(0.85, 1.0, fract(cu.y - TIME * $roll * (0.7 + sr * 0.6))) * 0.35;
+  v *= mix(1.0, 0.5 + 0.5 * sin(cu.y * $lineDensity * 3.14159), $scan);
+  vec2 vg = cu - 0.5;
+  v *= (1.0 - dot(vg, vg) * 1.4) * (0.55 + 0.45 * sr) * (0.5 + 0.7 * $ENERGY + 0.5 * $KICK);
+  return toA(clamp(v, 0.0, 1.0) * $tint.rgb * mask);
+}`,
+  },
+
+  smoke: {
+    name: 'Smoke Tendrils', blend: 'screen',
+    desc: 'Smoky monochrome energy drift with film grain.',
+    params: [
+      { name: 'scale', label: 'Scale', type: 'float', def: 2, min: 0.5, max: 6 },
+      { name: 'speed', label: 'Drift Speed', type: 'float', def: 0.12, min: 0, max: 1 },
+      { name: 'warp', label: 'Warp', type: 'float', def: 2.5, min: 0, max: 6 },
+      { name: 'contrast', label: 'Contrast', type: 'float', def: 2.2, min: 0.5, max: 5 },
+      { name: 'thin', label: 'Thinness', type: 'float', def: 0.45, min: 0, max: 0.9 },
+      { name: 'grain', label: 'Grain', type: 'float', def: 0.1, min: 0, max: 0.5 },
+      { name: 'tint', label: 'Tint', type: 'color', def: C(0.92, 0.92, 0.95) },
+    ],
+    code: `
+vec4 $fn(vec2 uv) {
+  float aspect = RENDERSIZE.x / RENDERSIZE.y;
+  vec2 p = vec2((uv.x - 0.5) * aspect, uv.y - 0.5) * $scale;
+  float t = TIME * $speed;
+  vec2 q = vec2(fbm4(p + vec2(0.0, t)), fbm4(p + vec2(5.2, 1.3 - t)));
+  vec2 r = vec2(fbm4(p + $warp * q + vec2(1.7, 9.2) + t * 0.6), fbm4(p + $warp * q + vec2(8.3, 2.8) - t * 0.4));
+  float f = fbm4(p + $warp * r);
+  float v = pow(smoothstep($thin, 1.0, f), 1.0 / $contrast) * smoothstep($thin, $thin + 0.25, f);
+  v *= 0.5 + 0.8 * $ENERGY + 0.5 * $KICK;
+  v += (h21(uv * RENDERSIZE + fract(TIME * 7.0) * 113.0) - 0.5) * $grain;
+  return toA(clamp(v, 0.0, 1.0) * $tint.rgb);
+}`,
+  },
+};
+
+// Every layer also gets these.
+const LAYER_PARAMS = [
+  { name: 'opacity', label: 'Opacity', type: 'float', def: 1, min: 0, max: 1, group: 'layer' },
+  { name: 'react', label: 'Sound Reactivity', type: 'float', def: 1, min: 0, max: 2, group: 'layer' },
+  { name: 'zoom', label: 'Zoom', type: 'float', def: 1, min: 0.1, max: 4, group: 'xform' },
+  { name: 'rotate', label: 'Rotate', type: 'float', def: 0, min: -180, max: 180, group: 'xform' },
+  { name: 'spin', label: 'Spin Speed', type: 'float', def: 0, min: -1, max: 1, group: 'xform' },
+  { name: 'offX', label: 'Offset X', type: 'float', def: 0, min: -1, max: 1, group: 'xform' },
+  { name: 'offY', label: 'Offset Y', type: 'float', def: 0, min: -1, max: 1, group: 'xform' },
+  { name: 'kaleido', label: 'Kaleidoscope (0 = off)', type: 'float', def: 0, min: 0, max: 16, group: 'xform' },
+  { name: 'mirror', label: 'Mirror Left/Right', type: 'bool', def: false, group: 'xform' },
+];
+
+const MASTER_PARAMS = [
+  { name: 'master', label: 'Master Brightness', type: 'float', def: 1, min: 0, max: 2 },
+  { name: 'kickFlash', label: 'Kick Flash', type: 'float', def: 0, min: 0, max: 1 },
+  { name: 'vignette', label: 'Vignette', type: 'float', def: 0, min: 0, max: 1 },
+];
+
+// Always exposed: these are what you link to audio in Arena.
+const AUDIO_INPUTS = [
+  { name: 'kick', label: 'Kick (link to bass)', type: 'float', def: 0, min: 0, max: 1 },
+  { name: 'energy', label: 'Energy (link to level)', type: 'float', def: 0.4, min: 0, max: 1 },
+  { name: 'highs', label: 'Highs (link to treble)', type: 'float', def: 0, min: 0, max: 1 },
+];
+
+const BLENDS = {
+  normal: 'mix(b, c, a)',
+  add: 'b + c * a',
+  screen: 'mix(b, 1.0 - (1.0 - clamp(b, 0.0, 1.0)) * (1.0 - clamp(c, 0.0, 1.0)), a)',
+  multiply: 'mix(b, b * c, a)',
+  lighten: 'mix(b, max(b, c), a)',
+  difference: 'mix(b, abs(b - c), a)',
+};
+
+const PRELUDE = `
+float h11(float n) { return fract(sin(n * 127.1 + 311.7) * 43758.5453); }
+float h21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), u.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float fbm4(vec2 p) {
+  float v = 0.0;
+  float amp = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += amp * vnoise(p);
+    p = p * 2.03 + vec2(1.7, 9.2);
+    amp *= 0.5;
+  }
+  return v;
+}
+float sdBox(vec2 p, vec2 b) {
+  vec2 d = abs(p) - b;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+}
+vec4 toA(vec3 c) { return vec4(c, clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0)); }
+vec2 xform(vec2 uv, float zoom, float rotDeg, float spin, float ox, float oy, float kal, bool mir) {
+  float aspect = RENDERSIZE.x / RENDERSIZE.y;
+  vec2 p = uv - 0.5;
+  p.x *= aspect;
+  if (mir) { p.x = abs(p.x); }
+  float k = floor(kal);
+  if (k >= 2.0) {
+    float r = length(p);
+    float s = 6.2831853 / k;
+    float a = mod(atan(p.y, p.x), s);
+    a = abs(a - s * 0.5);
+    p = r * vec2(cos(a), sin(a));
+  }
+  float an = radians(rotDeg) + TIME * spin * 6.2831853;
+  float cs = cos(an);
+  float sn = sin(an);
+  p = vec2(cs * p.x - sn * p.y, sn * p.x + cs * p.y);
+  p /= max(zoom, 0.001);
+  p -= vec2(ox, oy);
+  p.x /= aspect;
+  return p + 0.5;
+}
+`;
+
+// Starting points built from the Portal stage storyflow.
+const PRESETS = [
+  { name: 'Blank', layers: [] },
+  {
+    name: 'Beat 1 · Lost in the dark',
+    layers: [
+      { module: 'wash', values: { cue: 0, bright: 0.22, tex: 0.7 }, expose: { cue: true } },
+      { module: 'smoke', values: { opacity: 0.6, speed: 0.06, thin: 0.25, contrast: 1.4, tint: [0.7, 0.72, 0.78] } },
+      { module: 'crt', values: { opacity: 0.12, sx: 4, sy: 2 } },
+    ],
+  },
+  {
+    name: 'Beat 2 · A signal cracks through',
+    layers: [
+      { module: 'grid', values: { opacity: 0.55, glitch: 0.45 }, expose: { glitch: true } },
+      { module: 'tunnel', values: { speed: 0.8 } },
+      { module: 'mark', values: { size: 0.22, pulseRate: 0.4 }, expose: { reveal: true } },
+    ],
+  },
+  {
+    name: 'Beat 3 · The Portal assembles',
+    layers: [
+      { module: 'grid', values: { glitch: 0.7, rate: 14, opacity: 0.7 }, expose: { glitch: true } },
+      { module: 'tunnel', values: { speed: 1.6, lines: 80 } },
+      { module: 'lasers', values: { count: 7, sweep: 0.5, sweepSpeed: 1.2, opacity: 0.8 } },
+      { module: 'mark', values: { size: 0.36, pulseRate: 2, pulseDepth: 0.6 }, expose: { pulseRate: true } },
+    ],
+  },
+  {
+    name: 'Beat 4 · The threshold',
+    master: { kickFlash: 0.35 },
+    layers: [
+      { module: 'wash', values: { cue: 0.66, bright: 0.5, flood: 0.4 }, expose: { flood: true } },
+      { module: 'sparks', values: { len: 1.3, spikes: 140 } },
+      { module: 'mark', values: { size: 0.4, glow: 0.9, whiteOut: 0.35 }, expose: { whiteOut: true } },
+    ],
+  },
+  {
+    name: 'Beat 5 · The world of happiness',
+    layers: [
+      { module: 'gradient', values: { colA: [0.6, 0.2, 0.18], colB: [0.12, 0.02, 0.06], angle: 90 } },
+      { module: 'embers', values: { density: 0.55 } },
+      { module: 'rings', values: { colA: [1, 0.55, 0.5], colB: [1, 0.85, 0.7], opacity: 0.35, speed: 0.2, thick: 0.03 } },
+    ],
+  },
+  {
+    name: 'Laser tunnel (red/black)',
+    layers: [
+      { module: 'tunnel', values: { speed: 1.1, whiteMix: 0.15 } },
+      { module: 'lasers', values: { count: 12, spread: 2.6, cy: -0.05 }, expose: {} },
+      { module: 'lasers', values: { count: 12, spread: 2.6, cy: 1.05, sweepSpeed: -0.6 } },
+    ],
+  },
+  {
+    name: 'Canopy cues',
+    layers: [{ module: 'wash', values: { tex: 0.6, scale: 0.8 }, expose: { cue: true, flood: true } }],
+  },
+];
+
+if (typeof module !== 'undefined') module.exports = { MODULES, LAYER_PARAMS, MASTER_PARAMS, AUDIO_INPUTS, BLENDS, PRELUDE, PRESETS };
+
+</script>
+<script>
+// ISF generation (composition -> one ISF shader) and a small ISF runtime for the preview.
+
+function fnum(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n.toFixed(6) : '0.0';
+}
+
+function paramValue(bag, p) {
+  return bag && bag[p.name] !== undefined ? bag[p.name] : p.def;
+}
+
+function isfInput(name, label, p, v) {
+  if (p.type === 'float') return { NAME: name, LABEL: label, TYPE: 'float', DEFAULT: +(+v).toFixed(4), MIN: p.min, MAX: p.max };
+  if (p.type === 'color') return { NAME: name, LABEL: label, TYPE: 'color', DEFAULT: [...v.map((x) => +(+x).toFixed(4)), 1.0] };
+  if (p.type === 'bool') return { NAME: name, LABEL: label, TYPE: 'bool', DEFAULT: !!v };
+  throw new Error('Unknown param type ' + p.type);
+}
+
+function constDecl(name, p, v) {
+  if (p.type === 'float') return `const float ${name} = ${fnum(v)};`;
+  if (p.type === 'color') return `const vec4 ${name} = vec4(${v.map(fnum).join(', ')}, 1.0);`;
+  if (p.type === 'bool') return `const bool ${name} = ${v ? 'true' : 'false'};`;
+  throw new Error('Unknown param type ' + p.type);
+}
+
+function layerParamList(layer) {
+  return [...MODULES[layer.module].params, ...LAYER_PARAMS];
+}
+
+// bake = true: parameters not marked "expose" become constants (clean Resolume panel).
+function generateISF(comp, { bake = false } = {}) {
+  const inputs = [];
+  const consts = [];
+  const emit = (name, label, p, v, expose) => {
+    if (!bake || expose) inputs.push(isfInput(name, label, p, v));
+    else consts.push(constDecl(name, p, v));
+  };
+
+  AUDIO_INPUTS.forEach((p) => inputs.push(isfInput(p.name, p.label, p, p.def)));
+  MASTER_PARAMS.forEach((p) => emit(p.name, p.label, p, paramValue(comp.master.values, p), !!comp.master.expose[p.name]));
+
+  const layers = comp.layers.filter((l) => l.enabled);
+  let fns = '';
+  let main = '';
+  layers.forEach((l, i) => {
+    const n = i + 1;
+    const pre = `L${n}_`;
+    const m = MODULES[l.module];
+    layerParamList(l).forEach((p) =>
+      emit(pre + p.name, `${n} ${m.name} · ${p.label}`, p, paramValue(l.values, p), !!l.expose[p.name])
+    );
+    fns += m.code.replace(/\$([A-Za-z_]\w*)/g, (_, t) => {
+      if (t === 'fn') return `layer${n}`;
+      if (t === 'KICK') return `(kick * ${pre}react)`;
+      if (t === 'HIGH') return `(highs * ${pre}react)`;
+      if (t === 'ENERGY') return `clamp(mix(0.4, energy, ${pre}react), 0.0, 1.5)`;
+      if (!m.params.some((p) => p.name === t)) throw new Error(`Module ${l.module}: unknown token $${t}`);
+      return pre + t;
+    }) + '\n';
+    main += `  // ${n}: ${m.name} (${l.blend})
+  {
+    vec4 c4 = layer${n}(xform(uv, ${pre}zoom, ${pre}rotate, ${pre}spin, ${pre}offX, ${pre}offY, ${pre}kaleido, ${pre}mirror));
+    vec3 c = c4.rgb;
+    float a = c4.a * ${pre}opacity;
+    b = ${BLENDS[l.blend] || BLENDS.normal};
+  }
+`;
+  });
+
+  const header = {
+    DESCRIPTION: `PORTAL Visual Lab - ${comp.name || 'Untitled'}. In Arena, link Kick to the bass band, Energy to overall level and Highs to the treble band.`,
+    CREDIT: 'Portal Visual Lab',
+    ISFVSN: '2',
+    CATEGORIES: ['Portal', 'Generator'],
+    INPUTS: inputs,
+  };
+
+  const json = JSON.stringify(header, null, 2).replace(/·/g, '-').replace(/[^\x00-\x7F]/g, '');
+  return `/*${json}*/
+
+${consts.join('\n')}
+${PRELUDE}
+${fns}
+void main() {
+  vec2 uv = isf_FragNormCoord;
+  vec3 b = vec3(0.0);
+${main}
+  b *= master;
+  b += vec3(kick * kickFlash);
+  b *= 1.0 - vignette * smoothstep(0.25, 0.8, length(uv - 0.5));
+  gl_FragColor = vec4(clamp(b, 0.0, 1.0), 1.0);
+}
+`;
+}
+
+// ---------- ISF runtime (WebGL1) ----------
+
+function parseISF(src) {
+  const start = src.indexOf('/*');
+  const end = src.indexOf('*/', start + 2);
+  if (start < 0 || end < 0) throw new Error('No ISF JSON header found');
+  const meta = JSON.parse(src.slice(start + 2, end));
+  const headerText = src.slice(0, end + 2);
+  const blank = headerText.replace(/[^\n]/g, '');
+  const body = blank + src.slice(end + 2);
+  return { meta, body };
+}
+
+const ISF_VERT = `
+attribute vec2 pos;
+varying vec2 isf_FragNormCoord;
+void main() {
+  isf_FragNormCoord = pos * 0.5 + 0.5;
+  gl_Position = vec4(pos, 0.0, 1.0);
+}`;
+
+class ISFRenderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: false, alpha: false });
+    if (!gl) throw new Error('WebGL is not available in this browser');
+    this.gl = gl;
+    this.buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+    this.prog = null;
+    this.inputs = [];
+    this.frame = 0;
+  }
+
+  // returns null on success or an error string
+  load(src) {
+    const gl = this.gl;
+    let parsed;
+    try {
+      parsed = parseISF(src);
+    } catch (e) {
+      return 'Header: ' + e.message;
+    }
+    const inputs = parsed.meta.INPUTS || [];
+    const decl = inputs
+      .map((i) => {
+        const t = { float: 'float', bool: 'bool', color: 'vec4', long: 'int', point2D: 'vec2', event: 'bool' }[i.TYPE];
+        return t ? `uniform ${t} ${i.NAME};` : `// unsupported input ${i.NAME} (${i.TYPE})`;
+      })
+      .join('\n');
+    const prefix = `precision highp float;
+uniform float TIME;
+uniform float TIMEDELTA;
+uniform vec2 RENDERSIZE;
+uniform int FRAMEINDEX;
+varying vec2 isf_FragNormCoord;
+${decl}
+`;
+    const prefixLines = prefix.split('\n').length - 1;
+    const vs = this._shader(gl.VERTEX_SHADER, ISF_VERT);
+    const fs = this._shader(gl.FRAGMENT_SHADER, prefix + parsed.body);
+    if (typeof fs === 'string') {
+      return fs.replace(/ERROR: 0:(\d+)/g, (_, l) => `line ${Math.max(1, l - prefixLines)}`);
+    }
+    const p = gl.createProgram();
+    gl.attachShader(p, vs);
+    gl.attachShader(p, fs);
+    gl.bindAttribLocation(p, 0, 'pos');
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return gl.getProgramInfoLog(p);
+    if (this.prog) gl.deleteProgram(this.prog);
+    this.prog = p;
+    this.inputs = inputs;
+    this.loc = {};
+    ['TIME', 'TIMEDELTA', 'RENDERSIZE', 'FRAMEINDEX', ...inputs.map((i) => i.NAME)].forEach((n) => {
+      this.loc[n] = gl.getUniformLocation(p, n);
+    });
+    return null;
+  }
+
+  _shader(type, src) {
+    const gl = this.gl;
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) return gl.getShaderInfoLog(s) || 'Compile failed';
+    return s;
+  }
+
+  draw(time, dt, values) {
+    const gl = this.gl;
+    if (!this.prog) return;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    gl.viewport(0, 0, w, h);
+    gl.useProgram(this.prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const L = this.loc;
+    if (L.TIME) gl.uniform1f(L.TIME, time);
+    if (L.TIMEDELTA) gl.uniform1f(L.TIMEDELTA, dt);
+    if (L.RENDERSIZE) gl.uniform2f(L.RENDERSIZE, w, h);
+    if (L.FRAMEINDEX) gl.uniform1i(L.FRAMEINDEX, this.frame++);
+    for (const i of this.inputs) {
+      const loc = L[i.NAME];
+      if (!loc) continue;
+      const v = values[i.NAME] !== undefined ? values[i.NAME] : i.DEFAULT;
+      if (i.TYPE === 'float') gl.uniform1f(loc, v);
+      else if (i.TYPE === 'bool' || i.TYPE === 'event') gl.uniform1i(loc, v ? 1 : 0);
+      else if (i.TYPE === 'long') gl.uniform1i(loc, v | 0);
+      else if (i.TYPE === 'color') gl.uniform4f(loc, v[0], v[1], v[2], v[3] === undefined ? 1 : v[3]);
+      else if (i.TYPE === 'point2D') gl.uniform2f(loc, v[0], v[1]);
+    }
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+  }
+}
+
+if (typeof module !== 'undefined') module.exports = { generateISF, parseISF };
+
+</script>
+<script>
+// PORTAL Visual Lab — app: state, UI, audio, preview loop, export.
+
+const $ = (s, el = document) => el.querySelector(s);
+const h = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, '');
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null) e.append(k.nodeType ? k : document.createTextNode(k));
+  return e;
+};
+
+const STORE = 'pvl.current.v1';
+const LIB = 'pvl.library.v1';
+const VIEW = 'pvl.view.v1';
+let uidN = 1;
+const uid = () => 'l' + Date.now().toString(36) + (uidN++);
+
+// ---------- state ----------
+
+function compFromPreset(p) {
+  return {
+    name: p.name === 'Blank' ? 'Untitled look' : p.name,
+    master: { values: { ...(p.master || {}) }, expose: {} },
+    layers: p.layers.map((l) => makeLayer(l.module, l)),
+  };
+}
+
+function makeLayer(module, from = {}) {
+  return {
+    uid: uid(),
+    module,
+    enabled: from.enabled !== false,
+    blend: from.blend || MODULES[module].blend,
+    values: JSON.parse(JSON.stringify(from.values || {})),
+    expose: { ...(from.expose || {}) },
+  };
+}
+
+function sanitize(c) {
+  if (!c || !Array.isArray(c.layers)) return null;
+  c.master = c.master || { values: {}, expose: {} };
+  c.master.values = c.master.values || {};
+  c.master.expose = c.master.expose || {};
+  c.layers = c.layers.filter((l) => MODULES[l.module]).map((l) => ({ ...makeLayer(l.module, l), uid: uid() }));
+  c.name = c.name || 'Untitled look';
+  return c;
+}
+
+let comp = sanitize(JSON.parse(localStorage.getItem(STORE) || 'null')) || compFromPreset(PRESETS[2]);
+let view = Object.assign({ w: 1920, h: 1080, quality: 0.5 }, JSON.parse(localStorage.getItem(VIEW) || '{}'));
+let selected = comp.layers.length ? comp.layers[comp.layers.length - 1].uid : null;
+let structureKey = '';
+let saveTimer = 0;
+
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    localStorage.setItem(STORE, JSON.stringify(comp));
+    localStorage.setItem(VIEW, JSON.stringify(view));
+  }, 250);
+}
+
+const library = () => JSON.parse(localStorage.getItem(LIB) || '[]');
+const setLibrary = (l) => localStorage.setItem(LIB, JSON.stringify(l));
+
+// ---------- colour helpers ----------
+
+const toHex = (c) => '#' + c.map((x) => Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16).padStart(2, '0')).join('');
+const fromHex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255);
+
+// ---------- audio ----------
+
+const audio = {
+  src: 'off',
+  ctx: null, analyser: null, data: null, srcNode: null, stream: null, el: null,
+  peak: { bass: 0.05, level: 0.05, high: 0.05 },
+  sm: { bass: 0, level: 0, high: 0 },
+  bassAvg: 0, kickEnv: 0, lastKick: 0, phase: 0,
+  rate: 120, decay: 7,
+  manual: { energy: 0.5, highs: 0.2 },
+  out: { kick: 0, energy: 0.4, highs: 0 },
+  spectrum: null,
+};
+
+function ensureCtx() {
+  if (!audio.ctx) {
+    audio.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    audio.analyser = audio.ctx.createAnalyser();
+    audio.analyser.fftSize = 2048;
+    audio.analyser.smoothingTimeConstant = 0.5;
+    audio.data = new Uint8Array(audio.analyser.frequencyBinCount);
+  }
+  if (audio.ctx.state === 'suspended') audio.ctx.resume();
+}
+
+function disconnectSource() {
+  try { audio.srcNode && audio.srcNode.disconnect(); } catch (e) {}
+  try { audio.analyser && audio.analyser.disconnect(); } catch (e) {}
+  if (audio.stream) audio.stream.getTracks().forEach((t) => t.stop());
+  audio.stream = null;
+  audio.srcNode = null;
+}
+
+async function startMic(deviceId) {
+  ensureCtx();
+  disconnectSource();
+  const constraints = { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } };
+  if (deviceId) constraints.audio.deviceId = { exact: deviceId };
+  audio.stream = await navigator.mediaDevices.getUserMedia(constraints);
+  audio.srcNode = audio.ctx.createMediaStreamSource(audio.stream);
+  audio.srcNode.connect(audio.analyser);
+}
+
+function startFile(file) {
+  ensureCtx();
+  disconnectSource();
+  if (!audio.el) {
+    audio.el = h('audio', { controls: true, loop: true });
+    audio.elNode = audio.ctx.createMediaElementSource(audio.el);
+  }
+  audio.el.src = URL.createObjectURL(file);
+  audio.elNode.connect(audio.analyser);
+  audio.analyser.connect(audio.ctx.destination);
+  audio.srcNode = audio.elNode;
+  audio.el.play();
+}
+
+function bandAvg(lo, hi) {
+  const binHz = audio.ctx.sampleRate / audio.analyser.fftSize;
+  const a = Math.max(1, Math.floor(lo / binHz));
+  const b = Math.min(audio.data.length - 1, Math.ceil(hi / binHz));
+  let s = 0;
+  for (let i = a; i <= b; i++) s += audio.data[i];
+  return s / ((b - a + 1) * 255);
+}
+
+function updateAudio(dt, now) {
+  let energy = audio.manual.energy;
+  let highs = audio.manual.highs;
+  const live = (audio.src === 'mic' || audio.src === 'file') && audio.srcNode;
+  if (live) {
+    audio.analyser.getByteFrequencyData(audio.data);
+    audio.spectrum = audio.data;
+    const raw = { bass: bandAvg(30, 150), level: bandAvg(30, 12000), high: bandAvg(4000, 12000) };
+    const n = {};
+    for (const k in raw) {
+      audio.peak[k] = Math.max(raw[k], audio.peak[k] * (1 - dt * 0.12), 0.03);
+      n[k] = Math.min(1, raw[k] / audio.peak[k]);
+      const s = audio.sm[k];
+      audio.sm[k] = n[k] > s ? s + (n[k] - s) * 0.6 : s + (n[k] - s) * (1 - Math.exp(-dt * 6));
+    }
+    if (n.bass > audio.bassAvg * 1.2 + 0.08 && n.bass > 0.45 && now - audio.lastKick > 0.12) {
+      audio.kickEnv = 1;
+      audio.lastKick = now;
+    }
+    audio.bassAvg += (n.bass - audio.bassAvg) * (1 - Math.exp(-dt * 3));
+    energy = audio.sm.level;
+    highs = audio.sm.high;
+  } else if (audio.src === 'pulse') {
+    audio.phase += (dt * audio.rate) / 60;
+    if (audio.phase >= 1) {
+      audio.phase -= Math.floor(audio.phase);
+      audio.kickEnv = 1;
+    }
+    energy = 0.55 + 0.25 * Math.sin(now * 0.4);
+    const off = (audio.phase + 0.5) % 1;
+    highs = off < 0.12 ? 0.8 : 0.15;
+    audio.spectrum = null;
+  } else {
+    audio.spectrum = null;
+  }
+  audio.kickEnv *= Math.exp(-dt * audio.decay);
+  audio.out = { kick: audio.kickEnv, energy, highs };
+}
+
+function tapKick() {
+  audio.kickEnv = 1;
+}
+
+// ---------- preview ----------
+
+const canvas = $('#c');
+let renderer;
+try {
+  renderer = new ISFRenderer(canvas);
+} catch (e) {
+  document.body.innerHTML = '<p style="padding:40px;color:#fff">This browser has no WebGL. Use a current Chrome, Edge or Safari.</p>';
+  throw e;
+}
+
+function compile() {
+  const src = generateISF(comp, { bake: false });
+  const err = renderer.load(src);
+  const box = $('#err');
+  if (err) {
+    box.textContent = 'Shader error: ' + err;
+    box.hidden = false;
+    console.error(err, src);
+  } else {
+    box.hidden = true;
+  }
+  return err;
+}
+
+function structureSignature() {
+  return JSON.stringify(comp.layers.map((l) => [l.module, l.enabled, l.blend]));
+}
+
+function liveValues() {
+  const v = { ...audio.out };
+  MASTER_PARAMS.forEach((p) => (v[p.name] = paramValue(comp.master.values, p)));
+  comp.layers.filter((l) => l.enabled).forEach((l, i) => {
+    const pre = `L${i + 1}_`;
+    layerParamList(l).forEach((p) => (v[pre + p.name] = paramValue(l.values, p)));
+  });
+  return v;
+}
+
+function sizeCanvas() {
+  const w = Math.max(16, Math.round(view.w * view.quality));
+  const hh = Math.max(16, Math.round(view.h * view.quality));
+  if (canvas.width !== w || canvas.height !== hh) {
+    canvas.width = w;
+    canvas.height = hh;
+  }
+  const vp = $('#viewport');
+  const aw = vp.clientWidth - 32;
+  const ah = vp.clientHeight - 32;
+  const s = Math.min(aw / view.w, ah / view.h);
+  canvas.style.width = Math.floor(view.w * s) + 'px';
+  canvas.style.height = Math.floor(view.h * s) + 'px';
+}
+
+let t0 = performance.now();
+let last = t0;
+let fpsAcc = 0;
+let fpsN = 0;
+let paused = false;
+let pausedAt = 0;
+
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  const sig = structureSignature();
+  if (sig !== structureKey) {
+    structureKey = sig;
+    compile();
+  }
+  updateAudio(dt, now / 1000);
+  sizeCanvas();
+  const time = paused ? pausedAt : (now - t0) / 1000;
+  renderer.draw(time, dt, liveValues());
+  drawMeters();
+  fpsAcc += dt;
+  fpsN++;
+  if (fpsAcc > 0.5) {
+    $('#fps').textContent = Math.round(fpsN / fpsAcc) + ' fps';
+    fpsAcc = 0;
+    fpsN = 0;
+  }
+  requestAnimationFrame(frame);
+}
+
+// ---------- UI: params ----------
+
+function fmt(v, p) {
+  const range = p.max - p.min;
+  return range >= 50 ? Math.round(v).toString() : range >= 5 ? v.toFixed(1) : v.toFixed(2);
+}
+
+function paramRow(p, bag, exposeBag, { pinnable = true } = {}) {
+  const v = paramValue(bag, p);
+  const row = h('div', { class: 'prow' });
+  const pin = h('button', {
+    class: 'pin' + (exposeBag && exposeBag[p.name] ? ' on' : ''),
+    title: 'Expose this control in Resolume (otherwise it is baked in on export)',
+    onclick: () => {
+      exposeBag[p.name] = !exposeBag[p.name];
+      pin.classList.toggle('on', !!exposeBag[p.name]);
+      updateExposedCount();
+      save();
+    },
+  }, 'R');
+  if (!pinnable) pin.style.visibility = 'hidden';
+  const label = h('label', { title: 'Double-click the control to reset' }, p.label);
+  let ctrl;
+  let out = h('span', { class: 'val' });
+  if (p.type === 'float') {
+    const step = (p.max - p.min) / 1000;
+    ctrl = h('input', { type: 'range', min: p.min, max: p.max, step, value: v });
+    out.textContent = fmt(v, p);
+    ctrl.addEventListener('input', () => {
+      bag[p.name] = parseFloat(ctrl.value);
+      out.textContent = fmt(bag[p.name], p);
+      save();
+    });
+    ctrl.addEventListener('dblclick', () => {
+      delete bag[p.name];
+      ctrl.value = p.def;
+      out.textContent = fmt(p.def, p);
+      save();
+    });
+  } else if (p.type === 'color') {
+    ctrl = h('input', { type: 'color', value: toHex(v) });
+    out.textContent = toHex(v).toUpperCase();
+    ctrl.addEventListener('input', () => {
+      bag[p.name] = fromHex(ctrl.value);
+      out.textContent = ctrl.value.toUpperCase();
+      save();
+    });
+    ctrl.addEventListener('dblclick', () => {
+      delete bag[p.name];
+      ctrl.value = toHex(p.def);
+      out.textContent = toHex(p.def).toUpperCase();
+      save();
+    });
+  } else {
+    ctrl = h('input', { type: 'checkbox', class: 'toggle' });
+    ctrl.checked = !!v;
+    out.textContent = v ? 'On' : 'Off';
+    ctrl.addEventListener('change', () => {
+      bag[p.name] = ctrl.checked;
+      out.textContent = ctrl.checked ? 'On' : 'Off';
+      save();
+    });
+  }
+  row.append(pin, label, ctrl, out);
+  return row;
+}
+
+function group(title, rows, open = true) {
+  const d = h('details', { class: 'grp', open });
+  d.append(h('summary', {}, title), ...rows);
+  return d;
+}
+
+function renderInspector() {
+  const box = $('#inspector');
+  box.innerHTML = '';
+  const layer = comp.layers.find((l) => l.uid === selected);
+  if (!layer) {
+    box.append(h('div', { class: 'empty' },
+      h('p', {}, 'No layer selected.'),
+      h('button', { class: 'primary', onclick: openPicker }, '+ Add a layer')));
+    return;
+  }
+  const m = MODULES[layer.module];
+  const blendSel = h('select', {
+    onchange: (e) => {
+      layer.blend = e.target.value;
+      renderLayers();
+      save();
+    },
+  }, ...Object.keys(BLENDS).map((b) => h('option', { value: b, selected: b === layer.blend }, b[0].toUpperCase() + b.slice(1))));
+  box.append(
+    h('div', { class: 'insp-head' },
+      h('div', {},
+        h('div', { class: 'insp-title' }, m.name),
+        h('div', { class: 'insp-desc' }, m.desc)),
+      h('label', { class: 'blend' }, 'Blend', blendSel)),
+    group('Look', m.params.map((p) => paramRow(p, layer.values, layer.expose))),
+    group('Layer', LAYER_PARAMS.filter((p) => p.group === 'layer').map((p) => paramRow(p, layer.values, layer.expose))),
+    group('Transform', LAYER_PARAMS.filter((p) => p.group === 'xform').map((p) => paramRow(p, layer.values, layer.expose)), false),
+    h('p', { class: 'hint' }, 'R = keep this control live in Resolume. Everything else is baked into the export. Double-click a control to reset it.'),
+  );
+}
+
+function renderMaster() {
+  const box = $('#masterParams');
+  box.innerHTML = '';
+  MASTER_PARAMS.forEach((p) => box.append(paramRow(p, comp.master.values, comp.master.expose)));
+}
+
+// ---------- UI: layers ----------
+
+function moveLayer(l, d) {
+  const i = comp.layers.indexOf(l);
+  const j = i + d;
+  if (j < 0 || j >= comp.layers.length) return;
+  comp.layers.splice(i, 1);
+  comp.layers.splice(j, 0, l);
+  renderLayers();
+  save();
+}
+
+function renderLayers() {
+  const ul = $('#layerList');
+  ul.innerHTML = '';
+  const enabled = comp.layers.filter((l) => l.enabled);
+  [...comp.layers].reverse().forEach((l) => {
+    const n = enabled.indexOf(l) + 1;
+    const li = h('li', {
+      class: (l.uid === selected ? 'sel ' : '') + (l.enabled ? '' : 'off'),
+      onclick: () => {
+        selected = l.uid;
+        renderLayers();
+        renderInspector();
+      },
+    },
+      h('button', {
+        class: 'eye', title: l.enabled ? 'Hide layer' : 'Show layer',
+        onclick: (e) => {
+          e.stopPropagation();
+          l.enabled = !l.enabled;
+          renderLayers();
+          updateExposedCount();
+          save();
+        },
+      }, l.enabled ? '●' : '○'),
+      h('span', { class: 'lname' }, h('b', {}, MODULES[l.module].name), h('small', {}, l.blend + (n ? ` · L${n}` : ''))),
+      h('span', { class: 'lact' },
+        h('button', { title: 'Move up', onclick: (e) => { e.stopPropagation(); moveLayer(l, 1); } }, '↑'),
+        h('button', { title: 'Move down', onclick: (e) => { e.stopPropagation(); moveLayer(l, -1); } }, '↓'),
+        h('button', {
+          title: 'Duplicate',
+          onclick: (e) => {
+            e.stopPropagation();
+            const c = makeLayer(l.module, l);
+            comp.layers.splice(comp.layers.indexOf(l) + 1, 0, c);
+            selected = c.uid;
+            renderAll();
+            save();
+          },
+        }, '⧉'),
+        h('button', {
+          title: 'Delete',
+          onclick: (e) => {
+            e.stopPropagation();
+            comp.layers.splice(comp.layers.indexOf(l), 1);
+            if (selected === l.uid) selected = comp.layers.length ? comp.layers[comp.layers.length - 1].uid : null;
+            renderAll();
+            save();
+          },
+        }, '✕'))
+    );
+    ul.append(li);
+  });
+  if (!comp.layers.length) ul.append(h('li', { class: 'none' }, 'No layers yet.'));
+  updateExposedCount();
+}
+
+function openPicker() {
+  const grid = $('#pickerGrid');
+  grid.innerHTML = '';
+  Object.entries(MODULES).forEach(([key, m]) => {
+    grid.append(h('button', {
+      class: 'card',
+      onclick: () => {
+        if (comp.layers.length >= 8) {
+          alert('8 layers maximum, to keep the shader fast on the show machine.');
+          return;
+        }
+        const l = makeLayer(key);
+        const at = comp.layers.findIndex((x) => x.uid === selected);
+        comp.layers.splice(at < 0 ? comp.layers.length : at + 1, 0, l);
+        selected = l.uid;
+        closePicker();
+        renderAll();
+        save();
+      },
+    }, h('b', {}, m.name), h('span', {}, m.desc)));
+  });
+  $('#picker').hidden = false;
+}
+function closePicker() {
+  $('#picker').hidden = true;
+}
+
+function updateExposedCount() {
+  let n = Object.values(comp.master.expose).filter(Boolean).length;
+  comp.layers.filter((l) => l.enabled).forEach((l) => (n += Object.values(l.expose).filter(Boolean).length));
+  $('#exposed').textContent = `${n + AUDIO_INPUTS.length} controls in Resolume (Kick, Energy, Highs + ${n} pinned)`;
+}
+
+// ---------- looks / presets ----------
+
+function renderPresetMenu() {
+  const sel = $('#presetSel');
+  sel.innerHTML = '';
+  sel.append(h('option', { value: '' }, 'Load a look…'));
+  const g1 = h('optgroup', { label: 'Portal starting points' });
+  PRESETS.forEach((p, i) => g1.append(h('option', { value: 'p' + i }, p.name)));
+  sel.append(g1);
+  const lib = library();
+  if (lib.length) {
+    const g2 = h('optgroup', { label: 'My looks' });
+    lib.forEach((l, i) => g2.append(h('option', { value: 'm' + i }, l.name)));
+    sel.append(g2);
+  }
+}
+
+function loadComp(c) {
+  comp = sanitize(JSON.parse(JSON.stringify(c)));
+  selected = comp.layers.length ? comp.layers[comp.layers.length - 1].uid : null;
+  renderAll();
+  save();
+}
+
+function saveToLibrary() {
+  const name = prompt('Save this look as:', comp.name);
+  if (!name) return;
+  comp.name = name;
+  $('#compName').value = name;
+  const lib = library();
+  const i = lib.findIndex((l) => l.name === name);
+  const entry = JSON.parse(JSON.stringify(comp));
+  if (i >= 0) {
+    if (!confirm(`Replace the saved look "${name}"?`)) return;
+    lib[i] = entry;
+  } else lib.push(entry);
+  setLibrary(lib);
+  renderPresetMenu();
+  save();
+  toast(`Saved "${name}"`);
+}
+
+function deleteFromLibrary() {
+  const lib = library();
+  if (!lib.length) return toast('No saved looks yet');
+  const name = prompt('Delete which saved look? Type its name:\n\n' + lib.map((l) => '• ' + l.name).join('\n'));
+  if (!name) return;
+  const i = lib.findIndex((l) => l.name === name);
+  if (i < 0) return toast('No look with that name');
+  lib.splice(i, 1);
+  setLibrary(lib);
+  renderPresetMenu();
+  toast(`Deleted "${name}"`);
+}
+
+const slug = (s) => (s || 'look').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'look';
+
+function download(name, text, type = 'text/plain') {
+  const a = h('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+  document.body.append(a);
+  a.click();
+  setTimeout(() => {
+    URL.revokeObjectURL(a.href);
+    a.remove();
+  }, 1000);
+}
+
+// ---------- export ----------
+
+let validator = null;
+function validateISF(src) {
+  if (!validator) validator = new ISFRenderer(document.createElement('canvas'));
+  return validator.load(src);
+}
+
+function exportSource() {
+  return generateISF(comp, { bake: !$('#exposeAll').checked });
+}
+
+function exportFS() {
+  if (!comp.layers.some((l) => l.enabled)) return toast('Add a layer first');
+  const src = exportSource();
+  const err = validateISF(src);
+  if (err) {
+    alert('The export did not compile, so nothing was saved:\n\n' + err);
+    return;
+  }
+  download(`Portal-${slug(comp.name)}.fs`, src);
+  toast('Exported. Drag the .fs file into Wire.');
+}
+
+function exportPNG() {
+  const q = view.quality;
+  view.quality = 1;
+  sizeCanvas();
+  renderer.draw((performance.now() - t0) / 1000, 0.016, liveValues());
+  canvas.toBlob((b) => {
+    const a = h('a', { href: URL.createObjectURL(b), download: `Portal-${slug(comp.name)}-${view.w}x${view.h}.png` });
+    a.click();
+    view.quality = q;
+  }, 'image/png');
+}
+
+function toggleCode(show) {
+  const d = $('#codeDrawer');
+  d.hidden = show === undefined ? !d.hidden : !show;
+  if (!d.hidden) $('#codeText').value = exportSource();
+}
+
+// ---------- audio UI ----------
+
+function setSource(src) {
+  audio.src = src;
+  document.querySelectorAll('#srcSeg button').forEach((b) => b.classList.toggle('on', b.dataset.src === src));
+  const extra = $('#srcExtra');
+  extra.innerHTML = '';
+  if (src !== 'mic' && src !== 'file') disconnectSource();
+  if (audio.el && src !== 'file') audio.el.pause();
+  if (src === 'off') {
+    extra.append(
+      sliderRow('Energy', audio.manual.energy, (v) => (audio.manual.energy = v)),
+      sliderRow('Highs', audio.manual.highs, (v) => (audio.manual.highs = v)),
+      h('p', { class: 'hint' }, 'Press Space (or Tap) to fire a kick.')
+    );
+  } else if (src === 'mic') {
+    const sel = h('select', { onchange: (e) => startMic(e.target.value).catch(micError) }, h('option', {}, 'Default input'));
+    extra.append(h('label', { class: 'row' }, 'Input', sel),
+      h('p', { class: 'hint' }, 'Use a line-in or loopback device for a clean feed. The browser asks for permission first.'));
+    startMic()
+      .then(async () => {
+        const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
+        sel.innerHTML = '';
+        devs.forEach((d) => sel.append(h('option', { value: d.deviceId }, d.label || 'Input ' + (sel.length + 1))));
+      })
+      .catch(micError);
+  } else if (src === 'file') {
+    const inp = h('input', { type: 'file', accept: 'audio/*', onchange: (e) => e.target.files[0] && startFile(e.target.files[0]) });
+    extra.append(inp);
+    if (audio.el) extra.append(audio.el);
+    else ensureCtx(), extra.append(h('p', { class: 'hint' }, 'Pick a track to play through the preview.'));
+    if (audio.el) {
+      audio.elNode.connect(audio.analyser);
+      audio.analyser.connect(audio.ctx.destination);
+      audio.srcNode = audio.elNode;
+      if (audio.el.src) audio.el.play();
+    }
+    inp.addEventListener('change', () => {
+      if (!extra.contains(audio.el)) extra.append(audio.el);
+    });
+  } else if (src === 'pulse') {
+    extra.append(sliderRow('Pulses / min', audio.rate, (v) => (audio.rate = v), 60, 180, 1),
+      h('p', { class: 'hint' }, 'A steady test kick, for designing without music.'));
+  }
+}
+
+function micError(e) {
+  toast('Could not open the input: ' + (e && e.message ? e.message : e));
+  setSource('off');
+}
+
+function sliderRow(label, v, on, min = 0, max = 1, step = 0.01) {
+  const out = h('span', { class: 'val' }, String(step >= 1 ? v : v.toFixed(2)));
+  const inp = h('input', { type: 'range', min, max, step, value: v });
+  inp.addEventListener('input', () => {
+    const x = parseFloat(inp.value);
+    on(x);
+    out.textContent = step >= 1 ? String(x) : x.toFixed(2);
+  });
+  return h('div', { class: 'prow nopin' }, h('label', {}, label), inp, out);
+}
+
+function drawMeters() {
+  const o = audio.out;
+  $('#mKick').style.width = Math.round(o.kick * 100) + '%';
+  $('#mEnergy').style.width = Math.round(Math.min(1, o.energy) * 100) + '%';
+  $('#mHighs').style.width = Math.round(Math.min(1, o.highs) * 100) + '%';
+}
+
+// ---------- output size ----------
+
+const SIZES = [
+  [1920, 1080, '1920 × 1080 (HD)'],
+  [3840, 2160, '3840 × 2160 (4K)'],
+  [1280, 720, '1280 × 720'],
+  [3840, 1080, '3840 × 1080 (wide LED)'],
+  [1080, 1920, '1080 × 1920 (tall spine)'],
+  [1080, 1080, '1080 × 1080 (square)'],
+];
+
+function renderSizeMenu() {
+  const sel = $('#sizeSel');
+  sel.innerHTML = '';
+  let matched = false;
+  SIZES.forEach(([w, hh, label]) => {
+    const on = w === view.w && hh === view.h;
+    matched = matched || on;
+    sel.append(h('option', { value: w + 'x' + hh, selected: on }, label));
+  });
+  sel.append(h('option', { value: 'custom', selected: !matched }, matched ? 'Custom…' : `${view.w} × ${view.h} (custom)`));
+}
+
+// ---------- misc ----------
+
+let toastTimer = 0;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+function renderAll() {
+  $('#compName').value = comp.name;
+  renderLayers();
+  renderInspector();
+  renderMaster();
+  if (!$('#codeDrawer').hidden) $('#codeText').value = exportSource();
+}
+
+// ---------- wire up ----------
+
+function init() {
+  $('#compName').addEventListener('input', (e) => {
+    comp.name = e.target.value;
+    save();
+  });
+  $('#presetSel').addEventListener('change', (e) => {
+    const v = e.target.value;
+    e.target.value = '';
+    if (!v) return;
+    if (comp.layers.length && !confirm('Replace the current look? Save it first if you want to keep it.')) return;
+    if (v[0] === 'p') loadComp(compFromPreset(PRESETS[+v.slice(1)]));
+    else loadComp(library()[+v.slice(1)]);
+  });
+  $('#addLayer').addEventListener('click', openPicker);
+  $('#pickerClose').addEventListener('click', closePicker);
+  $('#picker').addEventListener('click', (e) => e.target.id === 'picker' && closePicker());
+  $('#exportBtn').addEventListener('click', exportFS);
+  $('#pngBtn').addEventListener('click', exportPNG);
+  $('#codeBtn').addEventListener('click', () => toggleCode());
+  $('#codeClose').addEventListener('click', () => toggleCode(false));
+  $('#exposeAll').addEventListener('change', () => toggleCode(true));
+  $('#copyCode').addEventListener('click', () => {
+    navigator.clipboard.writeText($('#codeText').value).then(() => toast('Copied'));
+  });
+  $('#saveLook').addEventListener('click', saveToLibrary);
+  $('#deleteLook').addEventListener('click', deleteFromLibrary);
+  $('#downloadLook').addEventListener('click', () => download(`Portal-${slug(comp.name)}.look.json`, JSON.stringify(comp, null, 2), 'application/json'));
+  $('#openLook').addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const c = sanitize(JSON.parse(await f.text()));
+      if (!c) throw new Error('Not a look file');
+      loadComp(c);
+      toast(`Opened "${c.name}"`);
+    } catch (err) {
+      alert('Could not open that file: ' + err.message);
+    }
+  });
+  document.querySelectorAll('#srcSeg button').forEach((b) => b.addEventListener('click', () => setSource(b.dataset.src)));
+  $('#tapBtn').addEventListener('click', tapKick);
+  $('#sizeSel').addEventListener('change', (e) => {
+    let v = e.target.value;
+    if (v === 'custom') {
+      const s = prompt('Output size in pixels, e.g. 2880x960', `${view.w}x${view.h}`);
+      if (!s) return renderSizeMenu();
+      v = s;
+    }
+    const m = v.match(/(\d+)\s*[x×*]\s*(\d+)/);
+    if (!m) return renderSizeMenu();
+    view.w = Math.min(8192, Math.max(16, +m[1]));
+    view.h = Math.min(8192, Math.max(16, +m[2]));
+    renderSizeMenu();
+    save();
+  });
+  $('#qualSel').value = String(view.quality);
+  $('#qualSel').addEventListener('change', (e) => {
+    view.quality = parseFloat(e.target.value);
+    save();
+  });
+  $('#pauseBtn').addEventListener('click', () => {
+    const now = performance.now();
+    if (paused) {
+      t0 = now - pausedAt * 1000;
+      paused = false;
+    } else {
+      pausedAt = (now - t0) / 1000;
+      paused = true;
+    }
+    $('#pauseBtn').textContent = paused ? 'Play' : 'Pause';
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'Space') return;
+    const t = e.target.tagName;
+    if (t === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
+    if (t === 'TEXTAREA' || t === 'SELECT') return;
+    e.preventDefault();
+    tapKick();
+  });
+  window.addEventListener('keydown', (e) => e.key === 'Escape' && (closePicker(), toggleCode(false)));
+
+  renderPresetMenu();
+  renderSizeMenu();
+  setSource('off');
+  renderAll();
+  requestAnimationFrame(frame);
+}
+
+init();
+
+</script>
+</body>
+</html>

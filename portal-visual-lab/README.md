@@ -1,0 +1,125 @@
+# PORTAL Visual Lab
+
+A no-code builder for Portal's sound-reactive visuals. You stack layers, tune them with sliders, test them against music, then export one ISF shader that Resolume Wire turns into an Arena source.
+
+```
+ BUILD (this tool)                  WIRE                      ARENA (show)
+ ┌──────────────────────┐   .fs    ┌──────────────┐  FFGL   ┌─────────────────────────┐
+ │ stack layers         │ ───────▶ │ load the ISF │ ──────▶ │ new source in the list  │
+ │ tune + pin controls  │          │ export FFGL  │         │ Kick / Energy / Highs   │
+ │ preview with audio   │          └──────────────┘         │ linked to audio bands   │
+ └──────────────────────┘                                   └─────────────────────────┘
+```
+
+---
+
+## Open it
+
+| Option | How |
+|---|---|
+| **One file (recommended)** | Open `dist/Portal-Visual-Lab.html` in Chrome, Edge or Safari. It works fully offline, so you can run it from a USB stick on the show machine |
+| From source | Open `index.html` with `modules.js`, `isf.js` and `app.js` in the same folder |
+
+- Works on Mac and Windows
+- Your current look autosaves in the browser
+- To move looks between machines: **Look ▾ → Download look file**, then **Open look file** on the other machine
+
+---
+
+## The screen
+
+```
+┌──────────────┬──────────────────────────────┬──────────────────┐
+│ LAYERS       │                              │ SELECTED LAYER   │
+│  + Add layer │        live preview          │  Look  (sliders) │
+│              │                              │  Layer (opacity, │
+│ SOUND        │                              │    reactivity)   │
+│  Manual/Test │                              │  Transform (zoom,│
+│  Mic/File    │                              │    kaleidoscope) │
+│  meters      ├──────────────────────────────┤                  │
+│ MASTER       │ output size · preview res    │  R = pin to      │
+│              │                              │      Resolume    │
+└──────────────┴──────────────────────────────┴──────────────────┘
+```
+
+- **Layers**: the top of the list draws on top. Each layer has a blend mode (Normal, Add, Screen, Multiply, Lighten, Difference). The limit is 8 layers
+- **R pin**: a pinned control stays live in Resolume. Unpinned controls are baked into the export, which keeps Arena's panel short
+- **Double-click** any slider or colour to reset it
+- **Space** fires a test kick
+
+---
+
+## Building blocks
+
+| Block | Use it for | Reacts to |
+|---|---|---|
+| Tunnel Lines | Red and white lines rushing to the spine | Kick flashes lines; Energy brightens |
+| Laser Fan | Beams sweeping from a point | Kick widens and brightens beams |
+| Grid Glitch | Cold grayscale wireframe that fractures | Kick adds glitch; Highs adds grain |
+| Portal Mark | Gold ring and doorway. **Door / signal / threshold only** | Kick pulses it; White Out for the threshold drop |
+| Spark Burst | White radial explosion | Loops on its own, or set Fire On Kick |
+| Embers | Warm rising embers, the post-drop world | Kick flares them; Highs adds flicker |
+| Colour Wash | Canopy texture. Story Cue runs cool → red → gold/white → warm gold | Energy makes it breathe |
+| Gradient | Background colour | Energy, lightly |
+| Pulse Rings | Expanding circles or polygons | Kick thickens rings |
+| Light Bars | Moving bars and strobing for the LED walls | Highs adds flicker |
+| CRT Static | Stacked screens of static | Kick tears the picture |
+| Smoke Tendrils | Smoky monochrome drift | Energy, Kick |
+
+**Sound Reactivity** on each layer scales how much it responds: 0 = static, 1 = normal, 2 = double.
+
+### Starting points (Load a look…)
+
+| Look | Layers |
+|---|---|
+| Beat 1 · Lost in the dark | Cool wash + smoke + faint CRT |
+| Beat 2 · A signal cracks through | Grid glitch + tunnel + small gold mark |
+| Beat 3 · The Portal assembles | Heavy glitch + fast tunnel + lasers + pulsing mark |
+| Beat 4 · The threshold | Gold/white wash + spark burst + mark whiting out |
+| Beat 5 · The world of happiness | Warm gradient + embers + soft rings |
+| Laser tunnel (red/black) | Tunnel + two laser fans |
+| Canopy cues | Wash only, with Story Cue pinned |
+
+Ready-exported versions of each are in `examples/`.
+
+---
+
+## Getting it into Resolume
+
+1. Click **Export for Wire (.fs)**
+2. In **Wire**, open the `.fs` file (drag it into a patch) and connect it to the output
+3. Export the patch from Wire as an **FFGL plugin** and install it where Arena loads plugins
+4. In **Arena**, the look appears as a source. Each export always carries three inputs:
+
+| Input | Link it to | What it drives |
+|---|---|---|
+| **Kick** | Audio analysis, **bass** band | Hits, flashes, bursts |
+| **Energy** | Audio analysis, **overall level** | Overall brightness and motion |
+| **Highs** | Audio analysis, **treble** band | Flicker, grain, sparkle |
+
+5. Your pinned controls (R) appear under those three, ready for MIDI mapping or manual cueing
+
+> Menu names in Wire and Arena can vary between versions. If a step doesn't match what you see, follow the equivalent option in your version.
+
+---
+
+## Tips
+
+- **Don't link Speed sliders to audio.** Speed scales time, so changing it jumps the motion. Link Kick, Energy and Highs instead, as designed
+- Pin only what you'll actually touch live. Fewer controls make a faster, cleaner Arena panel
+- Test with **Mic / line in** using a loopback or line feed from the DJ mixer. That's closest to how Arena hears the room
+- Use **Half res** preview on a laptop. Export resolution doesn't matter: the shader renders at whatever size Arena gives it
+- **Save still (PNG)** renders the current frame at full output size, which is useful for slides and mock-ups
+
+---
+
+## Files
+
+| File | What it is |
+|---|---|
+| `dist/Portal-Visual-Lab.html` | The tool, bundled into one offline file |
+| `index.html`, `app.js` | UI, audio input, preview |
+| `modules.js` | Building blocks and starting looks (GLSL) |
+| `isf.js` | Turns a look into an ISF shader; preview renderer |
+| `build.mjs` | `node build.mjs` rebuilds the single-file version |
+| `examples/*.fs` | Exported starting looks |

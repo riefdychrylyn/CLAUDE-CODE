@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PORTAL Visual Lab</title>
+<style>
+  :root {
+    --bg: #0b0b0d;
+    --panel: #131316;
+    --panel2: #1a1a1e;
+    --line: #26262c;
+    --text: #e9e7e3;
+    --mute: #8c8a86;
+    --accent: #ff3b2f;
+    --accent-dim: #5a1915;
+    --pin: #f2b33d;
+    --r: 6px;
+    font-family: ui-sans-serif, -apple-system, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+    font-size: 13px;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button {
+    background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r);
+    padding: 6px 10px; cursor: pointer; white-space: nowrap;
+  }
+  button:hover { border-color: #3a3a42; background: #202026; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover { background: #ff5247; }
+  select, input[type=text] {
+    background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r); padding: 6px 8px;
+  }
+
+  .app { display: grid; grid-template-rows: 52px 1fr; height: 100%; }
+  header.top {
+    display: flex; align-items: center; gap: 10px; padding: 0 14px;
+    border-bottom: 1px solid var(--line); background: var(--panel);
+  }
+  .brand { font-weight: 800; letter-spacing: 0.22em; font-size: 13px; }
+  .brand span { font-weight: 400; letter-spacing: 0.08em; color: var(--mute); margin-left: 6px; }
+  #compName { width: 260px; font-weight: 600; }
+  .spacer { flex: 1; }
+  details.menu { position: relative; }
+  details.menu summary {
+    list-style: none; cursor: pointer; padding: 6px 10px; border: 1px solid var(--line);
+    border-radius: var(--r); background: var(--panel2);
+  }
+  details.menu summary::-webkit-details-marker { display: none; }
+  details.menu .menu-body {
+    position: absolute; top: 36px; left: 0; z-index: 20; min-width: 200px; display: flex; flex-direction: column;
+    background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r); padding: 4px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+  }
+  .menu-body button, .menu-body label.filebtn {
+    text-align: left; border: 0; background: none; padding: 8px 10px; border-radius: 4px; cursor: pointer;
+  }
+  .menu-body button:hover, .menu-body label.filebtn:hover { background: #2a2a31; }
+  .menu-body input[type=file] { display: none; }
+
+  main { display: grid; grid-template-columns: 290px 1fr 360px; min-height: 0; }
+  aside { background: var(--panel); overflow-y: auto; min-height: 0; }
+  aside.left { border-right: 1px solid var(--line); }
+  aside.right { border-left: 1px solid var(--line); }
+  aside section { padding: 14px; border-bottom: 1px solid var(--line); }
+  h3 {
+    margin: 0 0 10px; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--mute);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  h3 button { text-transform: none; letter-spacing: 0; font-size: 12px; padding: 4px 10px; }
+  .hint { color: var(--mute); font-size: 11.5px; line-height: 1.45; margin: 8px 0 0; }
+
+  #layerList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  #layerList li {
+    display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: var(--r);
+    background: var(--panel2); border: 1px solid transparent; cursor: pointer;
+  }
+  #layerList li:hover { border-color: var(--line); }
+  #layerList li.sel { border-color: var(--accent); background: #1f1414; }
+  #layerList li.off .lname { opacity: 0.4; }
+  #layerList li.none { color: var(--mute); cursor: default; background: none; }
+  .eye { border: 0; background: none; padding: 0 2px; color: var(--accent); font-size: 12px; }
+  .lname { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .lname b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lname small { color: var(--mute); font-size: 11px; text-transform: capitalize; }
+  .lact { display: flex; gap: 2px; opacity: 0; transition: opacity 0.12s; }
+  #layerList li:hover .lact, #layerList li.sel .lact { opacity: 1; }
+  .lact button { padding: 2px 6px; font-size: 11px; background: none; border-color: transparent; }
+  .lact button:hover { border-color: var(--line); }
+
+  .seg { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; margin-bottom: 10px; }
+  .seg button { font-size: 12px; }
+  .seg button.on { border-color: var(--accent); background: #2a1412; }
+  .meters { display: grid; grid-template-columns: 54px 1fr; gap: 6px 8px; align-items: center; margin: 10px 0; }
+  .meters span { color: var(--mute); font-size: 11px; }
+  .meter { height: 8px; background: #000; border-radius: 4px; overflow: hidden; border: 1px solid var(--line); }
+  .meter i { display: block; height: 100%; width: 0; background: var(--accent); }
+  .meter.e i { background: #e9e7e3; }
+  .meter.h i { background: #7fa7ff; }
+  #tapBtn { width: 100%; }
+  #srcExtra audio { width: 100%; margin-top: 8px; height: 32px; }
+  #srcExtra input[type=file] { width: 100%; font-size: 12px; }
+  label.row { display: flex; gap: 8px; align-items: center; }
+  label.row select { flex: 1; min-width: 0; }
+
+  .stage { display: grid; grid-template-rows: 1fr auto 44px; min-width: 0; min-height: 0; }
+  .viewport {
+    position: relative; display: flex; align-items: center; justify-content: center; min-height: 0;
+    background: repeating-conic-gradient(#0f0f12 0% 25%, #0c0c0e 0% 50%) 50% / 24px 24px;
+  }
+  canvas { display: block; background: #000; box-shadow: 0 0 0 1px var(--line), 0 20px 60px rgba(0,0,0,0.6); }
+  .err {
+    position: absolute; left: 16px; right: 16px; bottom: 16px; padding: 10px 12px; white-space: pre-wrap;
+    font: 12px ui-monospace, Menlo, Consolas, monospace; background: #2a0e0c; border: 1px solid var(--accent);
+    border-radius: var(--r); max-height: 40%; overflow: auto;
+  }
+  .stagebar {
+    display: flex; align-items: center; gap: 10px; padding: 0 14px; border-top: 1px solid var(--line);
+    background: var(--panel); color: var(--mute); font-size: 12px;
+  }
+  .stagebar select { padding: 4px 6px; font-size: 12px; }
+  .stagebar button { padding: 4px 10px; font-size: 12px; }
+  #exposed { margin-left: auto; }
+  #exposed::before { content: 'R'; display: inline-block; margin-right: 6px; font-weight: 700; color: var(--pin); }
+
+  .insp-head { padding: 14px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; justify-content: space-between; align-items: flex-start; }
+  .insp-title { font-weight: 700; font-size: 15px; }
+  .insp-desc { color: var(--mute); font-size: 12px; margin-top: 3px; line-height: 1.4; }
+  label.blend { display: flex; flex-direction: column; gap: 4px; color: var(--mute); font-size: 11px; }
+  label.blend select { padding: 4px 6px; color: var(--text); }
+  .grp { border-bottom: 1px solid var(--line); padding: 4px 14px 10px; }
+  .grp summary {
+    cursor: pointer; padding: 8px 0; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--mute);
+  }
+  .empty { padding: 40px 20px; text-align: center; color: var(--mute); }
+  #inspector > .hint { padding: 0 14px 14px; }
+
+  .prow { display: grid; grid-template-columns: 20px 1fr 118px 52px; align-items: center; gap: 6px; min-height: 30px; }
+  .prow.nopin { grid-template-columns: 1fr 118px 40px; }
+  aside.left .prow { grid-template-columns: 20px 1fr 92px 40px; }
+  aside.left .prow.nopin { grid-template-columns: 1fr 112px 40px; }
+  .prow label { color: #cfccc6; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prow .val { text-align: right; color: var(--mute); font: 11px ui-monospace, Menlo, Consolas, monospace; }
+  .pin {
+    width: 20px; height: 20px; padding: 0; font-size: 10px; font-weight: 700; color: #55534f;
+    background: none; border: 1px solid var(--line); border-radius: 4px;
+  }
+  .pin.on { color: #111; background: var(--pin); border-color: var(--pin); }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  input[type=color] { width: 100%; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; cursor: pointer; }
+  input.toggle { justify-self: start; width: 16px; height: 16px; accent-color: var(--accent); }
+
+  .modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.65); display: flex; align-items: center; justify-content: center; z-index: 50;
+  }
+  .modal[hidden], .drawer[hidden], .err[hidden] { display: none; }
+  .modal-box {
+    width: min(860px, 92vw); max-height: 86vh; overflow: auto; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 18px;
+  }
+  .modal-box h2 { margin: 0 0 14px; font-size: 16px; display: flex; justify-content: space-between; align-items: center; }
+  #pickerGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .card { text-align: left; padding: 12px; display: flex; flex-direction: column; gap: 5px; white-space: normal; min-height: 82px; }
+  .card b { font-size: 13px; }
+  .card span { color: var(--mute); font-size: 12px; line-height: 1.4; }
+  .card:hover { border-color: var(--accent); }
+
+  .drawer {
+    height: 42vh; display: flex; flex-direction: column; min-height: 0;
+    background: var(--panel); border-top: 1px solid var(--line);
+  }
+  .drawer-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); color: var(--mute); font-size: 12px; }
+  .drawer textarea {
+    flex: 1; resize: none; border: 0; background: #0d0d10; padding: 12px; color: #d8d6d0;
+    font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; outline: none;
+  }
+  #toast {
+    position: fixed; left: 50%; bottom: 64px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+    background: #f1efe9; color: #111; padding: 9px 14px; border-radius: 20px; font-weight: 600; transition: 0.2s; z-index: 60;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">PORTAL<span>Visual Lab</span></div>
+    <input id="compName" type="text" spellcheck="false" aria-label="Look name">
+    <select id="presetSel" aria-label="Load a look"></select>
+    <details class="menu">
+      <summary>Look ▾</summary>
+      <div class="menu-body">
+        <button id="saveLook">Save to my looks</button>
+        <button id="deleteLook">Delete a saved look…</button>
+        <button id="downloadLook">Download look file (.json)</button>
+        <label class="filebtn">Open look file…<input id="openLook" type="file" accept=".json,application/json"></label>
+      </div>
+    </details>
+    <div class="spacer"></div>
+    <button id="codeBtn">View ISF code</button>
+    <button id="pngBtn">Save still (PNG)</button>
+    <button id="exportBtn" class="primary">Export for Wire (.fs)</button>
+  </header>
+
+  <main>
+    <aside class="left">
+      <section>
+        <h3>Layers <button id="addLayer">+ Add layer</button></h3>
+        <ul id="layerList"></ul>
+        <p class="hint">Top of the list draws on top. Up to 8 layers.</p>
+      </section>
+      <section>
+        <h3>Sound (preview)</h3>
+        <div class="seg" id="srcSeg">
+          <button data-src="off">Manual</button>
+          <button data-src="pulse">Test pulse</button>
+          <button data-src="mic">Mic / line in</button>
+          <button data-src="file">Audio file</button>
+        </div>
+        <div id="srcExtra"></div>
+        <div class="meters">
+          <span>Kick</span><div class="meter"><i id="mKick"></i></div>
+          <span>Energy</span><div class="meter e"><i id="mEnergy"></i></div>
+          <span>Highs</span><div class="meter h"><i id="mHighs"></i></div>
+        </div>
+        <button id="tapBtn">Tap kick (Space)</button>
+        <p class="hint">These three signals become the Kick, Energy and Highs inputs that you link to audio in Arena.</p>
+      </section>
+      <section>
+        <h3>Master</h3>
+        <div id="masterParams"></div>
+      </section>
+    </aside>
+
+    <section class="stage">
+      <div class="viewport" id="viewport">
+        <canvas id="c"></canvas>
+        <div id="err" class="err" hidden></div>
+      </div>
+<div id="codeDrawer" class="drawer" hidden>
+        <div class="drawer-bar">
+          <b style="color:var(--text)">ISF shader</b>
+          <span>This is exactly what Export saves.</span>
+          <label style="margin-left:auto"><input type="checkbox" id="exposeAll"> Expose every control (big panel in Resolume)</label>
+          <button id="copyCode">Copy</button>
+          <button id="codeClose">Close</button>
+        </div>
+        <textarea id="codeText" readonly spellcheck="false"></textarea>
+      </div>
+      <div class="stagebar">
+        <span>Output</span>
+        <select id="sizeSel" aria-label="Output size"></select>
+        <span>Preview</span>
+        <select id="qualSel" aria-label="Preview quality">
+          <option value="1">Full res</option>
+          <option value="0.5">Half res</option>
+          <option value="0.25">Quarter res</option>
+        </select>
+        <button id="pauseBtn">Pause</button>
+        <span id="fps"></span>
+        <span id="exposed"></span>
+      </div>
+    </section>
+
+    <aside class="right" id="inspector"></aside>
+  </main>
+</div>
+
+<div id="picker" class="modal" hidden>
+  <div class="modal-box">
+    <h2>Add a layer <button id="pickerClose">Close</button></h2>
+    <div id="pickerGrid"></div>
+  </div>
+</div>
+
+
+<div id="toast"></div>
+
+<script src="modules.js"></script>
+<script src="isf.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
