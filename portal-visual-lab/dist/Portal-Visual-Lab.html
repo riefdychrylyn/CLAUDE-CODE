@@ -2488,13 +2488,57 @@ function b64ToBlob(b64, type) {
   return new Blob([u], { type });
 }
 
+// claude.ai caps tool schemas at 8 levels of nesting, so this path uses a flatter shape:
+// the look's fields sit at the top level and block params are described in text.
+function flatSchema() {
+  const full = updateVisualTool().input_schema.properties;
+  const block = JSON.parse(JSON.stringify(full.new_blocks));
+  block.items.properties.params = {
+    type: 'array',
+    description: 'Each item: {name, label, type: "float"|"color"|"bool", def (number, [r,g,b] 0..1, or boolean), min, max (floats only)}.',
+    items: { type: 'object' },
+  };
+  const look = full.look.properties;
+  return {
+    type: 'object',
+    properties: {
+      new_blocks: block,
+      name: { type: 'string', description: 'Name of the look.' },
+      master: { type: 'object', description: '{values: {name: value}, expose: {name: true}} for master parameters.' },
+      layers: {
+        type: 'array',
+        description: 'The complete look, bottom layer first, at most 8. Replaces the current look.',
+        items: {
+          type: 'object',
+          properties: {
+            module: look.layers.items.properties.module,
+            blend: look.layers.items.properties.blend,
+            enabled: { type: 'boolean' },
+            values: { type: 'object', description: 'Parameter values by name; omitted ones use defaults.' },
+            expose: { type: 'object', description: 'Parameter name -> true to keep it live in Resolume.' },
+          },
+          required: ['module'],
+        },
+      },
+    },
+  };
+}
+
+function fromFlat(input) {
+  const out = {};
+  if (input && input.new_blocks) out.new_blocks = input.new_blocks;
+  if (input && input.layers) out.look = { name: input.name, master: input.master, layers: input.layers };
+  return out;
+}
+
 function sampleTool() {
   const t = updateVisualTool();
   return {
     name: t.name,
-    description: t.description + ' If it returns an error, fix the GLSL or the look and call it again.',
-    inputSchema: t.input_schema,
-    execute: async (input) => {
+    description: t.description + ' Send the look as top-level name, master and layers. If it returns an error, fix the GLSL or the look and call it again.',
+    inputSchema: flatSchema(),
+    execute: async (raw) => {
+      const input = fromFlat(raw);
       if (chat.failures >= MAX_FIX_ROUNDS + 1) throw new Error('Too many failed attempts. Stop calling update_visual and tell the VJ what went wrong in one sentence.');
       const r = applyVisualUpdate(input);
       if (!r.ok) {
