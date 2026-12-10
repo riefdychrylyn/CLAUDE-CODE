@@ -17,7 +17,8 @@ A no-code builder for Portal's sound-reactive visuals. You stack layers, tune th
 
 | Option | How |
 |---|---|
-| **One file (recommended)** | Open `dist/Portal-Visual-Lab.html` in Chrome, Edge or Safari. It works fully offline, so you can run it from a USB stick on the show machine |
+| **On claude.ai (no API key)** | Open the published artifact while signed in to Claude. The chat runs on your Claude account. Live mic input is blocked there, so use Audio file or Test pulse. Shader exports save as `.fs.txt`: delete the `.txt` before dragging into Wire |
+| **One file, offline** | Open `dist/Portal-Visual-Lab.html` in Chrome, Edge or Safari. Works offline from a USB stick on the show machine, with live mic/line input. The chat here needs an API key |
 | From source | Open `index.html` with `modules.js`, `isf.js` and `app.js` in the same folder |
 
 - Works on Mac and Windows
@@ -68,7 +69,8 @@ The **Create with Claude** tab on the right is a chat. Describe a visual in plai
 
 | Thing | How |
 |---|---|
-| First use | Click **API key** and paste a key from the Claude Console (console.anthropic.com). Usage is billed to that Console account, separately from a Claude subscription. The key is stored only in that browser |
+| On claude.ai | Nothing to set up. Claude asks once to allow access, and usage counts against your Claude plan |
+| In the offline file | Click **API key** and paste a key from the Claude Console (platform.claude.com). Usage is billed to that Console account, separately from a Claude subscription. The key is stored only in that browser |
 | Reference images | **+ Image**, paste with Ctrl/Cmd+V, or drag images onto the chat. Up to 6 per message |
 | Let Claude see the result | Leave **Show Claude the preview** on. Claude gets a frame of the current preview with each message |
 | Undo a change | **Undo** on the "Applied to the preview" line |

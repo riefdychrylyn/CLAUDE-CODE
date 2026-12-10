@@ -53,8 +53,17 @@ function sanitize(c) {
   return c;
 }
 
-let comp = sanitize(JSON.parse(localStorage.getItem(STORE) || 'null')) || compFromPreset(PRESETS[2]);
-let view = Object.assign({ w: 1920, h: 1080, quality: 0.5 }, JSON.parse(localStorage.getItem(VIEW) || '{}'));
+// Browser storage may be missing or throw (for example inside a Claude artifact frame).
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+  json(k, fallback) { try { const v = JSON.parse(store.get(k)); return v == null ? fallback : v; } catch (e) { return fallback; } },
+};
+const IN_CLAUDE = !!window.claude; // running as an artifact inside claude.ai
+
+let comp = sanitize(store.json(STORE, null)) || compFromPreset(PRESETS[2]);
+let view = Object.assign({ w: 1920, h: 1080, quality: 0.5 }, store.json(VIEW, {}));
 let selected = comp.layers.length ? comp.layers[comp.layers.length - 1].uid : null;
 let structureKey = '';
 let saveTimer = 0;
@@ -62,13 +71,50 @@ let saveTimer = 0;
 function save() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    localStorage.setItem(STORE, JSON.stringify(comp));
-    localStorage.setItem(VIEW, JSON.stringify(view));
+    store.set(STORE, JSON.stringify(comp));
+    store.set(VIEW, JSON.stringify(view));
   }, 250);
 }
 
-const library = () => JSON.parse(localStorage.getItem(LIB) || '[]');
-const setLibrary = (l) => localStorage.setItem(LIB, JSON.stringify(l));
+const library = () => store.json(LIB, []);
+const setLibrary = (l) => store.set(LIB, JSON.stringify(l));
+
+// ---------- in-page dialogs (browser prompt/confirm/alert are blocked in artifacts) ----------
+
+function uiDialog({ message, input = null, choices = null, okText = 'OK', cancel = true }) {
+  return new Promise((resolve) => {
+    const dlg = $('#dlg');
+    $('#dlgMsg').textContent = message;
+    const field = $('#dlgField');
+    field.innerHTML = '';
+    let ctl = null;
+    if (choices) {
+      ctl = h('select', {}, ...choices.map((c) => h('option', { value: c }, c)));
+    } else if (input !== null) {
+      ctl = h('input', { type: 'text', value: input, spellcheck: 'false' });
+    }
+    if (ctl) field.append(ctl);
+    $('#dlgOk').textContent = okText;
+    $('#dlgCancel').hidden = !cancel;
+    dlg.hidden = false;
+    (ctl || $('#dlgOk')).focus();
+    if (ctl && ctl.select) ctl.select();
+    const done = (ok) => {
+      dlg.hidden = true;
+      $('#dlgOk').onclick = $('#dlgCancel').onclick = dlg.onkeydown = null;
+      resolve(ok ? (ctl ? ctl.value : true) : null);
+    };
+    $('#dlgOk').onclick = () => done(true);
+    $('#dlgCancel').onclick = () => done(false);
+    dlg.onkeydown = (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); done(true); }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); }
+    };
+  });
+}
+const uiPrompt = (message, value = '') => uiDialog({ message, input: value });
+const uiConfirm = async (message, okText = 'OK') => (await uiDialog({ message, okText })) !== null;
+const uiAlert = (message) => uiDialog({ message, cancel: false });
 
 // ---------- colour helpers ----------
 
@@ -461,7 +507,7 @@ function openPicker() {
       class: 'card',
       onclick: () => {
         if (comp.layers.length >= 8) {
-          alert('8 layers maximum, to keep the shader fast on the show machine.');
+          uiAlert('8 layers maximum, to keep the shader fast on the show machine.');
           return;
         }
         const l = makeLayer(key);
@@ -510,8 +556,8 @@ function loadComp(c) {
   save();
 }
 
-function saveToLibrary() {
-  const name = prompt('Save this look as:', comp.name);
+async function saveToLibrary() {
+  const name = await uiPrompt('Save this look as:', comp.name);
   if (!name) return;
   comp.name = name;
   $('#compName').value = name;
@@ -519,7 +565,7 @@ function saveToLibrary() {
   const i = lib.findIndex((l) => l.name === name);
   const entry = JSON.parse(JSON.stringify(comp));
   if (i >= 0) {
-    if (!confirm(`Replace the saved look "${name}"?`)) return;
+    if (!(await uiConfirm(`Replace the saved look "${name}"?`, 'Replace'))) return;
     lib[i] = entry;
   } else lib.push(entry);
   setLibrary(lib);
@@ -528,10 +574,10 @@ function saveToLibrary() {
   toast(`Saved "${name}"`);
 }
 
-function deleteFromLibrary() {
+async function deleteFromLibrary() {
   const lib = library();
   if (!lib.length) return toast('No saved looks yet');
-  const name = prompt('Delete which saved look? Type its name:\n\n' + lib.map((l) => '• ' + l.name).join('\n'));
+  const name = await uiDialog({ message: 'Delete which saved look?', choices: lib.map((l) => l.name), okText: 'Delete' });
   if (!name) return;
   const i = lib.findIndex((l) => l.name === name);
   if (i < 0) return toast('No look with that name');
@@ -543,8 +589,23 @@ function deleteFromLibrary() {
 
 const slug = (s) => (s || 'look').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'look';
 
-function download(name, text, type = 'text/plain') {
-  const a = h('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+async function download(name, data, type = 'text/plain') {
+  if (IN_CLAUDE) {
+    const d = await window.claude.use('downloads');
+    if (!d) {
+      uiAlert('Saving files is not available here. Use View ISF code → Copy instead.');
+      return false;
+    }
+    try {
+      await d.save({ filename: name, data });
+      return true;
+    } catch (e) {
+      if (e && e.code !== 'declined') toast('Could not save the file (' + (e.code || 'error') + ')');
+      return false;
+    }
+  }
+  const blob = data instanceof Blob ? data : new Blob([data], { type });
+  const a = h('a', { href: URL.createObjectURL(blob), download: name });
   document.body.append(a);
   a.click();
   setTimeout(() => {
@@ -565,12 +626,19 @@ function exportSource() {
   return generateISF(comp, { bake: !$('#exposeAll').checked });
 }
 
-function exportFS() {
+async function exportFS() {
   if (!comp.layers.some((l) => l.enabled)) return toast('Add a layer first');
   const src = exportSource();
   const err = validateISF(src);
   if (err) {
-    alert('The export did not compile, so nothing was saved:\n\n' + err);
+    uiAlert('The export did not compile, so nothing was saved:\n\n' + err);
+    return;
+  }
+  if (IN_CLAUDE) {
+    // Artifact downloads only allow common file types, so the shader is saved as text.
+    if (await download(`Portal-${slug(comp.name)}.fs.txt`, src)) {
+      uiAlert('Saved as a .txt file. Rename it to end in .fs (remove the .txt) before dragging it into Wire.');
+    }
     return;
   }
   download(`Portal-${slug(comp.name)}.fs`, src);
@@ -583,9 +651,8 @@ function exportPNG() {
   sizeCanvas();
   renderer.draw((performance.now() - t0) / 1000, 0.016, liveValues());
   canvas.toBlob((b) => {
-    const a = h('a', { href: URL.createObjectURL(b), download: `Portal-${slug(comp.name)}-${view.w}x${view.h}.png` });
-    a.click();
     view.quality = q;
+    download(`Portal-${slug(comp.name)}-${view.w}x${view.h}.png`, b, 'image/png');
   }, 'image/png');
 }
 
@@ -642,7 +709,8 @@ function setSource(src) {
 }
 
 function micError(e) {
-  toast('Could not open the input: ' + (e && e.message ? e.message : e));
+  if (IN_CLAUDE) uiAlert('The microphone is blocked inside claude.ai. Use Audio file or Test pulse here, or open the downloaded HTML file in Chrome for live input.');
+  else toast('Could not open the input: ' + (e && e.message ? e.message : e));
   setSource('off');
 }
 
@@ -713,11 +781,11 @@ function init() {
     comp.name = e.target.value;
     save();
   });
-  $('#presetSel').addEventListener('change', (e) => {
+  $('#presetSel').addEventListener('change', async (e) => {
     const v = e.target.value;
     e.target.value = '';
     if (!v) return;
-    if (comp.layers.length && !confirm('Replace the current look? Save it first if you want to keep it.')) return;
+    if (comp.layers.length && !(await uiConfirm('Replace the current look? Save it first if you want to keep it.', 'Replace'))) return;
     if (v[0] === 'p') loadComp(compFromPreset(PRESETS[+v.slice(1)]));
     else loadComp(library()[+v.slice(1)]);
   });
@@ -730,7 +798,14 @@ function init() {
   $('#codeClose').addEventListener('click', () => toggleCode(false));
   $('#exposeAll').addEventListener('change', () => toggleCode(true));
   $('#copyCode').addEventListener('click', () => {
-    navigator.clipboard.writeText($('#codeText').value).then(() => toast('Copied'));
+    const ta = $('#codeText');
+    const fallback = () => {
+      ta.focus();
+      ta.select();
+      try { document.execCommand('copy'); toast('Copied'); } catch (e) { toast('Select the code and press Ctrl/Cmd+C'); }
+    };
+    if (navigator.clipboard) navigator.clipboard.writeText(ta.value).then(() => toast('Copied'), fallback);
+    else fallback();
   });
   $('#saveLook').addEventListener('click', saveToLibrary);
   $('#deleteLook').addEventListener('click', deleteFromLibrary);
@@ -745,15 +820,15 @@ function init() {
       loadComp(c);
       toast(`Opened "${c.name}"`);
     } catch (err) {
-      alert('Could not open that file: ' + err.message);
+      uiAlert('Could not open that file: ' + err.message);
     }
   });
   document.querySelectorAll('#srcSeg button').forEach((b) => b.addEventListener('click', () => setSource(b.dataset.src)));
   $('#tapBtn').addEventListener('click', tapKick);
-  $('#sizeSel').addEventListener('change', (e) => {
+  $('#sizeSel').addEventListener('change', async (e) => {
     let v = e.target.value;
     if (v === 'custom') {
-      const s = prompt('Output size in pixels, e.g. 2880x960', `${view.w}x${view.h}`);
+      const s = await uiPrompt('Output size in pixels, e.g. 2880x960', `${view.w}x${view.h}`);
       if (!s) return renderSizeMenu();
       v = s;
     }

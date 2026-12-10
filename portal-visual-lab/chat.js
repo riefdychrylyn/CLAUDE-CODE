@@ -12,6 +12,9 @@ const chat = {
   busy: false,
   controller: null,
   attachments: [], // [{ mediaType, data, url }]
+  turns: [], // text-only history for the claude.ai account path
+  failures: 0,
+  appliedThisTurn: null,
 };
 
 // ---------- the brief Claude works from ----------
@@ -331,7 +334,7 @@ async function imageToAttachment(file) {
 // ---------- talking to Claude ----------
 
 function apiKey() {
-  return localStorage.getItem(CHAT_KEY_STORE) || '';
+  return store.get(CHAT_KEY_STORE) || '';
 }
 
 function client() {
@@ -341,8 +344,134 @@ function client() {
 
 let systemPromptCache = null;
 
+// ---------- inside claude.ai: run on the viewer's own Claude account, no API key ----------
+
+let sampleFn; // undefined: not checked yet; null: not available
+async function accountSampler() {
+  if (sampleFn !== undefined) return sampleFn;
+  sampleFn = null;
+  if (IN_CLAUDE) {
+    try { sampleFn = (await window.claude.use('sample')) || null; } catch (e) { sampleFn = null; }
+  }
+  return sampleFn;
+}
+
+async function samplerLimits(sample) {
+  try { return (await Promise.resolve(sample.limits && sample.limits())) || {}; } catch (e) { return {}; }
+}
+
+function b64ToBlob(b64, type) {
+  const bin = atob(b64);
+  const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return new Blob([u], { type });
+}
+
+function sampleTool() {
+  const t = updateVisualTool();
+  return {
+    name: t.name,
+    description: t.description + ' If it returns an error, fix the GLSL or the look and call it again.',
+    inputSchema: t.input_schema,
+    execute: async (input) => {
+      if (chat.failures >= MAX_FIX_ROUNDS + 1) throw new Error('Too many failed attempts. Stop calling update_visual and tell the VJ what went wrong in one sentence.');
+      const r = applyVisualUpdate(input);
+      if (!r.ok) {
+        chat.failures++;
+        if (!document.querySelector('#chatLog .chat-note.work')) chatNote('Fixing a shader error…', 'work');
+        throw new Error(r.error);
+      }
+      document.querySelectorAll('.chat-note.work').forEach((n) => n.remove());
+      appliedNote(r.prev);
+      chat.appliedThisTurn = comp.name;
+      return 'Applied. Both versions of the shader compiled.';
+    },
+  };
+}
+
+const SAMPLE_BUDGET = 200 * 1024; // the bridge caps input at 256 KiB
+
+function sampleTurns(latest) {
+  const brief = { role: 'user', content: buildSystemPrompt() + '\n\nThe conversation with the VJ follows. Each VJ message ends with the current look.' };
+  const ack = { role: 'assistant', content: 'Understood. I will build and tweak looks with update_visual and keep replies short.' };
+  const hist = chat.turns.slice();
+  const size = () => JSON.stringify([brief, ack, ...hist, latest]).length;
+  while (hist.length && size() > SAMPLE_BUDGET) hist.splice(0, 2);
+  return [brief, ack, ...hist, latest];
+}
+
+function describeSampleError(e) {
+  const code = e && e.code;
+  const map = {
+    cancelled: 'Stopped.',
+    not_granted: 'Claude access was not allowed for this page. Allow it when asked, then send again.',
+    rate_limited: 'You have hit your Claude usage limit for now. Wait a bit and try again.',
+    refused: 'Claude declined this request. Try describing it differently.',
+    images_unavailable: 'Images are not available here right now. Untick "Show Claude the preview" and remove attachments, then try again.',
+    tools_unavailable: 'Claude cannot edit the visual from here right now. Try again later.',
+    upstream_error: 'Claude had a problem answering. Try again.',
+  };
+  return map[code] || 'Something went wrong: ' + ((e && (e.message || e.code)) || e);
+}
+
+async function sendViaAccount(sample, text) {
+  if (!text.trim() && !chat.attachments.length) return;
+  const limits = await samplerLimits(sample);
+  const imagesOk = limits.images !== false;
+  const atts = chat.attachments.splice(0);
+  renderThumbs();
+  const images = [];
+  if (imagesOk) {
+    atts.forEach((a) => images.push(b64ToBlob(a.data, a.mediaType)));
+    if ($('#chatPreview').checked && comp.layers.some((l) => l.enabled)) images.push(b64ToBlob(previewFrame(), 'image/jpeg'));
+  } else if (atts.length) {
+    chatNote('Images are not available here, so only your text was sent.', 'err');
+  }
+  const said = text.trim() || '(see the images)';
+  const imgNote = images.length ? `\n\n(${atts.length && imagesOk ? atts.length + ' reference image(s) attached' : ''}${atts.length && imagesOk && images.length > atts.length ? ', then ' : ''}${images.length > (imagesOk ? atts.length : 0) ? 'the last image is the current preview frame' : ''}.)` : '';
+  const latest = { role: 'user', content: `${said}${imgNote}\n\n<current_look>\n${JSON.stringify(lookForClaude())}\n</current_look>` };
+
+  chatBubble('user', text.trim(), atts.map((a) => a.url));
+  $('#chatInput').value = '';
+  setBusy(true);
+  chat.controller = new AbortController();
+  chat.failures = 0;
+  chat.appliedThisTurn = null;
+  const bubble = chatBubble('assistant', '');
+  let reply = '';
+  try {
+    const opts = {
+      signal: chat.controller.signal,
+      modelTier: 'complex',
+      onText: ({ text: t }) => {
+        reply = t;
+        bubble.textContent = t;
+        scrollChat();
+      },
+    };
+    if (limits.tools !== false) opts.tools = [sampleTool()];
+    if (images.length) opts.images = images;
+    const out = await sample(sampleTurns(latest), opts);
+    if (out && typeof out.text === 'string') reply = out.text;
+    else if (typeof out === 'string') reply = out;
+    bubble.textContent = reply;
+    if (!reply.trim()) bubble.remove();
+    chat.turns.push({ role: 'user', content: said + (atts.length ? ` (${atts.length} reference image(s) were attached)` : '') });
+    chat.turns.push({ role: 'assistant', content: (reply.trim() || 'Done.') + (chat.appliedThisTurn ? `\n[Applied the look "${chat.appliedThisTurn}".]` : '') });
+  } catch (e) {
+    if (!reply.trim()) bubble.remove();
+    if (!chat.appliedThisTurn) $('#chatInput').value = text;
+    chatNote(describeSampleError(e), (e && e.code) === 'cancelled' ? '' : 'err');
+  } finally {
+    document.querySelectorAll('.chat-note.work').forEach((n) => n.remove());
+    setBusy(false);
+  }
+}
+
 async function sendToClaude(text) {
   if (chat.busy) return;
+  const sample = await accountSampler();
+  if (sample) return sendViaAccount(sample, text);
   if (!apiKey()) {
     showKeyPanel(true);
     chatNote('Add your Anthropic API key first.', 'err');
@@ -576,6 +705,7 @@ function renderChatIntro() {
 function newChat() {
   if (chat.busy) return;
   chat.messages = [];
+  chat.turns = [];
   chat.pending = null;
   chat.attachments = [];
   renderThumbs();
@@ -588,14 +718,14 @@ function initChat() {
       document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
       $('#inspector').hidden = b.dataset.tab !== 'edit';
       $('#chatPane').hidden = b.dataset.tab !== 'chat';
-      if (b.dataset.tab === 'chat' && !apiKey()) showKeyPanel(true);
+      if (b.dataset.tab === 'chat' && !sampleFn && !apiKey()) showKeyPanel(true);
     })
   );
   $('#chatKeyBtn').addEventListener('click', () => showKeyPanel());
   $('#chatKeySave').addEventListener('click', () => {
     const k = $('#chatKeyInput').value.trim();
-    if (k) localStorage.setItem(CHAT_KEY_STORE, k);
-    else localStorage.removeItem(CHAT_KEY_STORE);
+    if (k) store.set(CHAT_KEY_STORE, k);
+    else store.del(CHAT_KEY_STORE);
     showKeyPanel(false);
     toast(k ? 'API key saved in this browser' : 'API key removed');
   });
@@ -634,6 +764,11 @@ function initChat() {
   });
   renderChatIntro();
   renderThumbs();
+  accountSampler().then((sample) => {
+    if (!sample) return;
+    $('#chatKeyBtn').hidden = true;
+    $('#chatWho').textContent = 'Runs on your Claude account';
+  });
 }
 
 initChat();
