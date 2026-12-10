@@ -25,16 +25,18 @@ function compFromPreset(p) {
   return {
     name: p.name === 'Blank' ? 'Untitled look' : p.name,
     master: { values: { ...(p.master || {}) }, expose: {} },
-    layers: p.layers.map((l) => makeLayer(l.module, l)),
+    custom: {},
+    layers: p.layers.map((l) => makeLayer(l.module, l, { custom: {} })),
   };
 }
 
-function makeLayer(module, from = {}) {
+function makeLayer(module, from = {}, c) {
+  const m = getModule(module, c);
   return {
     uid: uid(),
     module,
     enabled: from.enabled !== false,
-    blend: from.blend || MODULES[module].blend,
+    blend: BLENDS[from.blend] ? from.blend : m.blend,
     values: JSON.parse(JSON.stringify(from.values || {})),
     expose: { ...(from.expose || {}) },
   };
@@ -45,7 +47,8 @@ function sanitize(c) {
   c.master = c.master || { values: {}, expose: {} };
   c.master.values = c.master.values || {};
   c.master.expose = c.master.expose || {};
-  c.layers = c.layers.filter((l) => MODULES[l.module]).map((l) => ({ ...makeLayer(l.module, l), uid: uid() }));
+  c.custom = c.custom && typeof c.custom === 'object' ? c.custom : {};
+  c.layers = c.layers.filter((l) => getModule(l.module, c)).map((l) => makeLayer(l.module, l, c));
   c.name = c.name || 'Untitled look';
   return c;
 }
@@ -193,8 +196,14 @@ try {
 }
 
 function compile() {
-  const src = generateISF(comp, { bake: false });
-  const err = renderer.load(src);
+  let src = '';
+  let err;
+  try {
+    src = generateISF(comp, { bake: false });
+    err = renderer.load(src);
+  } catch (e) {
+    err = e.message;
+  }
   const box = $('#err');
   if (err) {
     box.textContent = 'Shader error: ' + err;
@@ -207,7 +216,7 @@ function compile() {
 }
 
 function structureSignature() {
-  return JSON.stringify(comp.layers.map((l) => [l.module, l.enabled, l.blend]));
+  return JSON.stringify([comp.layers.map((l) => [l.module, l.enabled, l.blend]), comp.custom]);
 }
 
 function liveValues() {
@@ -215,7 +224,7 @@ function liveValues() {
   MASTER_PARAMS.forEach((p) => (v[p.name] = paramValue(comp.master.values, p)));
   comp.layers.filter((l) => l.enabled).forEach((l, i) => {
     const pre = `L${i + 1}_`;
-    layerParamList(l).forEach((p) => (v[pre + p.name] = paramValue(l.values, p)));
+    layerParamList(l, comp).forEach((p) => (v[pre + p.name] = paramValue(l.values, p)));
   });
   return v;
 }
@@ -348,7 +357,7 @@ function renderInspector() {
       h('button', { class: 'primary', onclick: openPicker }, '+ Add a layer')));
     return;
   }
-  const m = MODULES[layer.module];
+  const m = getModule(layer.module);
   const blendSel = h('select', {
     onchange: (e) => {
       layer.blend = e.target.value;
@@ -411,7 +420,7 @@ function renderLayers() {
           save();
         },
       }, l.enabled ? '●' : '○'),
-      h('span', { class: 'lname' }, h('b', {}, MODULES[l.module].name), h('small', {}, l.blend + (n ? ` · L${n}` : ''))),
+      h('span', { class: 'lname' }, h('b', {}, getModule(l.module).name), h('small', {}, l.blend + (n ? ` · L${n}` : ''))),
       h('span', { class: 'lact' },
         h('button', { title: 'Move up', onclick: (e) => { e.stopPropagation(); moveLayer(l, 1); } }, '↑'),
         h('button', { title: 'Move down', onclick: (e) => { e.stopPropagation(); moveLayer(l, -1); } }, '↓'),
@@ -446,7 +455,8 @@ function renderLayers() {
 function openPicker() {
   const grid = $('#pickerGrid');
   grid.innerHTML = '';
-  Object.entries(MODULES).forEach(([key, m]) => {
+  const entries = [...Object.entries(comp.custom || {}).map(([k, m]) => [k, m, true]), ...Object.entries(MODULES).map(([k, m]) => [k, m, false])];
+  entries.forEach(([key, m, isCustom]) => {
     grid.append(h('button', {
       class: 'card',
       onclick: () => {
@@ -462,7 +472,7 @@ function openPicker() {
         renderAll();
         save();
       },
-    }, h('b', {}, m.name), h('span', {}, m.desc)));
+    }, h('b', {}, m.name, isCustom ? h('em', { class: 'tag' }, 'Made with Claude') : null), h('span', {}, m.desc)));
   });
   $('#picker').hidden = false;
 }

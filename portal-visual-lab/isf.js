@@ -23,8 +23,14 @@ function constDecl(name, p, v) {
   throw new Error('Unknown param type ' + p.type);
 }
 
-function layerParamList(layer) {
-  return [...MODULES[layer.module].params, ...LAYER_PARAMS];
+// Built-in blocks live in MODULES; blocks made with Claude live in comp.custom.
+function getModule(key, c) {
+  if (c === undefined && typeof comp !== 'undefined') c = comp;
+  return (c && c.custom && c.custom[key]) || MODULES[key] || null;
+}
+
+function layerParamList(layer, c) {
+  return [...getModule(layer.module, c).params, ...LAYER_PARAMS];
 }
 
 // bake = true: parameters not marked "expose" become constants (clean Resolume panel).
@@ -45,8 +51,9 @@ function generateISF(comp, { bake = false } = {}) {
   layers.forEach((l, i) => {
     const n = i + 1;
     const pre = `L${n}_`;
-    const m = MODULES[l.module];
-    layerParamList(l).forEach((p) =>
+    const m = getModule(l.module, comp);
+    if (!m) throw new Error(`Unknown block "${l.module}"`);
+    layerParamList(l, comp).forEach((p) =>
       emit(pre + p.name, `${n} ${m.name} · ${p.label}`, p, paramValue(l.values, p), !!l.expose[p.name])
     );
     fns += m.code.replace(/\$([A-Za-z_]\w*)/g, (_, t) => {
@@ -54,7 +61,7 @@ function generateISF(comp, { bake = false } = {}) {
       if (t === 'KICK') return `(kick * ${pre}react)`;
       if (t === 'HIGH') return `(highs * ${pre}react)`;
       if (t === 'ENERGY') return `clamp(mix(0.4, energy, ${pre}react), 0.0, 1.5)`;
-      if (!m.params.some((p) => p.name === t)) throw new Error(`Module ${l.module}: unknown token $${t}`);
+      if (!m.params.some((p) => p.name === t)) throw new Error(`Block "${m.name}" uses $${t} but has no parameter named ${t}`);
       return pre + t;
     }) + '\n';
     main += `  // ${n}: ${m.name} (${l.blend})

@@ -49,6 +49,40 @@ A no-code builder for Portal's sound-reactive visuals. You stack layers, tune th
 
 ---
 
+## Create with Claude
+
+The **Create with Claude** tab on the right is a chat. Describe a visual in plain words, add reference images, and Claude builds it in the preview. When the built-in blocks can't make what you describe, Claude writes a new block for it.
+
+```
+ you: "neon rain falling down the screens, heavier on every kick"  + reference image
+   │
+   ▼
+ Claude ── builds the look (layers, colours, motion, sound reactions)
+   │      └─ writes a new block if none of the built-ins fit
+   ▼
+ preview updates ── Undo if you don't like it
+   │
+   ▼
+ you: "slower, more white streaks, pin the speed for me"  … keep refining
+```
+
+| Thing | How |
+|---|---|
+| First use | Click **API key** and paste a key from the Claude Console (console.anthropic.com). Usage is billed to that Console account, separately from a Claude subscription. The key is stored only in that browser |
+| Reference images | **+ Image**, paste with Ctrl/Cmd+V, or drag images onto the chat. Up to 6 per message |
+| Let Claude see the result | Leave **Show Claude the preview** on. Claude gets a frame of the current preview with each message |
+| Undo a change | **Undo** on the "Applied to the preview" line |
+| Mix chat and sliders | Tweak sliders by hand at any point. Claude sees your current look with every message and builds on it |
+| Start over | **New chat** clears the conversation (the look stays) |
+| Stop a reply | Press **Stop** while Claude is working |
+
+- Blocks Claude writes show up in **+ Add layer** as "Made with Claude", and they're saved inside the look and its `.json` file
+- Every change is compiled before it reaches the preview. If a shader fails, the error goes back to Claude automatically to fix (up to 3 tries) and your look stays unchanged
+- The chat needs internet. Everything else in the tool works offline
+- Prompts that work well say what it looks like, how it moves, how it reacts to the music, and where it plays (spine, towers, lower wall, canopy)
+
+---
+
 ## Building blocks
 
 | Block | Use it for | Reacts to |
@@ -119,7 +153,9 @@ Ready-exported versions of each are in `examples/`.
 |---|---|
 | `dist/Portal-Visual-Lab.html` | The tool, bundled into one offline file |
 | `index.html`, `app.js` | UI, audio input, preview |
+| `chat.js` | Create with Claude: chat, images, applying Claude's changes |
+| `vendor/anthropic-sdk.js` | The official Anthropic SDK, bundled for the browser (`sdk-entry.js`) |
 | `modules.js` | Building blocks and starting looks (GLSL) |
 | `isf.js` | Turns a look into an ISF shader; preview renderer |
-| `build.mjs` | `node build.mjs` rebuilds the single-file version |
+| `build.mjs` | `npm install && npm run build` rebuilds the SDK bundle and the single-file version |
 | `examples/*.fs` | Exported starting looks |
