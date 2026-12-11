@@ -1,0 +1,63 @@
+# Brands the tool listens for. Edit this file to add a brand or tune its search terms.
+#
+# name          Display name used in digests.
+# type          Picks the theme list below: food, cinema or yacht.
+# about         One line of context so the model can tell the brand apart from namesakes.
+# search_terms  Phrases to search for. Keep them specific; generic words pull in noise.
+# exclude       Things that share the name but are not this brand.
+# handles       Own social accounts. Empty until confirmed; used from phase 3 onward.
+
+market:
+  country: SG
+  city: Singapore
+  timezone: Asia/Singapore
+
+themes:
+  food: [food quality, service, price and value, ambience, waiting time, booking, cleanliness, menu variety, events and private rooms]
+  cinema: [film selection, seats and comfort, picture and sound, ticket price, snacks and drinks, booking, cleanliness, private hall hire, staff]
+  yacht: [crew, vessel condition, booking, price and value, food and drinks on board, route and itinerary, safety, events and celebrations]
+
+brands:
+  - id: yacht
+    name: EagleWings Yacht
+    type: yacht
+    about: Yacht charter company in Singapore, part of EagleWings Group.
+    search_terms: ["EagleWings Yacht", "EagleWings Yacht Charters", "Eagle Wings yacht Singapore"]
+    exclude: ["Eagle Wings products or companies outside Singapore"]
+    handles: {}
+
+  - id: loft
+    name: EagleWings Loft
+    type: food
+    about: Cafe, restaurant and bar at King Albert Park (KAP), Bukit Timah, Singapore, part of EagleWings Group.
+    search_terms: ["EagleWings Loft", "Eagle Wings Loft", "EagleWings Loft KAP"]
+    exclude: []
+    handles: {}
+
+  - id: cinematics
+    name: EagleWings Cinematics
+    type: cinema
+    about: Independent cinema at King Albert Park (KAP), Bukit Timah, Singapore, part of EagleWings Group.
+    search_terms: ["EagleWings Cinematics", "EagleWings cinema", "KAP cinema Bukit Timah"]
+    exclude: []
+    handles: {}
+
+  - id: tth
+    name: Tian Tang Hotpot
+    type: food
+    about: Hotpot restaurant at King Albert Park (KAP), Bukit Timah, Singapore, part of EagleWings Group.
+    # TODO confirm the official Chinese name; 天堂火锅 is a guess.
+    search_terms: ["Tian Tang Hotpot", "Tian Tang Hotpot KAP", "天堂火锅 King Albert Park"]
+    exclude: ["Hotpot restaurants with a similar name outside Singapore"]
+    handles: {}
+
+  - id: konoha
+    name: Konoha
+    type: food
+    # TODO confirm what Konoha is and where it is. The description below is a guess,
+    # so this brand stays disabled until it is corrected.
+    enabled: false
+    about: Food and beverage outlet in Singapore, part of EagleWings Group.
+    search_terms: ["Konoha EagleWings", "Konoha King Albert Park", "Konoha restaurant Singapore EagleWings"]
+    exclude: ["Konoha, the fictional village in the anime Naruto", "Unrelated businesses named Konoha"]
+    handles: {}

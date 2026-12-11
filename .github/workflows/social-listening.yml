@@ -1,0 +1,74 @@
+name: Social listening
+
+# Collects and labels new mentions every day, and writes the weekly digests on Mondays.
+# Needs one repository secret: ANTHROPIC_API_KEY.
+
+on:
+  schedule:
+    - cron: "0 22 * * *" # 06:00 Singapore time
+  workflow_dispatch:
+    inputs:
+      lookback_days:
+        description: How many days back to look (use 60 for the very first run)
+        default: "7"
+      digest:
+        description: Also write the weekly digests now
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: social-listening
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: social-listening
+
+jobs:
+  listen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      LOOKBACK_DAYS: ${{ inputs.lookback_days || '7' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: social-listening/requirements.txt
+      - run: pip install -r requirements.txt
+
+      - name: Collect and label
+        id: listen
+        # A failure for one brand should not lose what the other brands collected,
+        # so the data is saved first and the job fails at the end.
+        continue-on-error: true
+        run: python -m listening run --lookback-days "$LOOKBACK_DAYS"
+
+      - name: Write weekly digests
+        id: digest
+        if: inputs.digest == true || github.event_name == 'schedule'
+        continue-on-error: true
+        run: |
+          if [ "${{ inputs.digest }}" = "true" ] || [ "$(TZ=Asia/Singapore date +%u)" = "1" ]; then
+            python -m listening digest
+          fi
+
+      - name: Save mentions and digests
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/mentions.db digests
+          git diff --cached --quiet || git commit -m "Social listening: update mentions and digests [skip ci]"
+          git push
+
+      - name: Report failures
+        if: steps.listen.outcome == 'failure' || steps.digest.outcome == 'failure'
+        run: |
+          echo "Collection or digest failed for at least one brand. See the steps above."
+          exit 1
