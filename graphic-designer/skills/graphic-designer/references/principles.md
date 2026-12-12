@@ -49,11 +49,18 @@ Three levels, no more: what you see from across the room, what you read when you
 
 ## 5. Colour
 
-- Start with one ground, one ink, one accent. A fourth colour needs a job.
-- 60 / 30 / 10 is a reasonable starting distribution; the accent is spent once or twice, on the thing that matters.
+- Choose a **colour strategy** before choosing colours. Four levels of commitment:
+  - **Restrained**: tinted neutrals and one accent on a tenth of the surface or less. Suits quiet, premium, editorial work.
+  - **Committed**: one saturated colour carries 30–60% of the surface. The usual answer for posters and identity-led pieces.
+  - **Full palette**: three or four colours, each with a named job. Campaigns, festivals, anything with a system.
+  - **Drenched**: the surface is the colour. Type and image sit in it.
+
+  Restrained is not the safe default. Most promotional work wants Committed or stronger.
+- **Dark or light ground is a decision, never a default.** Write one sentence of physical scene: who sees this, where, in what light, in what mood ("someone scrolling in bed at 1 am deciding where to go tomorrow"). If the sentence does not force the answer, add detail until it does.
+- A fourth colour needs a job.
 - Albers: colour is relative. Judge every colour in place, against its neighbours, not as a swatch.
 - Build palettes by holding one property steady. Same lightness with different hues feels modern and flat; one hue across lightness feels calm; complements at full strength vibrate and should be separated by a neutral.
-- Off-whites and off-blacks (a warm paper, an ink with some blue or brown in it) look printed. Pure #fff and #000 look like a screen default.
+- ✓ Never pure #fff or #000. Tint every neutral slightly toward the palette's main hue: a warm paper, an ink with some blue or brown in it. Working in OKLCH makes this easy (`oklch(96% 0.01 80)`); lower the chroma as lightness nears 0 or 100, where strong colour turns garish.
 - Take palettes from the reference library's measured swatches or from the photograph in the layout, so type and image belong together.
 - ✓ Contrast: 4.5:1 for small text, 3:1 for large. Over photographs, find or make a quiet area; do not rely on shadows and strokes to rescue legibility.
 
@@ -69,14 +76,30 @@ Three levels, no more: what you see from across the room, what you read when you
 
 Design made by people usually shows material: paper tooth, ink spread, halftone, misregistration, grain, a slightly off-square crop. A little of this, applied consistently, takes the plastic edge off. Use an SVG `feTurbulence` grain or a paper texture at 4–8% opacity over the whole canvas, never as a feature in itself.
 
+## The category-reflex check
+
+Run this on the concept before making anything, and again on the render.
+
+- **First order.** Could someone guess the palette and look from the category alone? Jazz night: navy and gold with a saxophone. Hotpot: red and black with steam. Cinema: black with a film strip. Luxury: black and gold serif. If yes, that is the first thing everyone reaches for. Rework the scene sentence and the colour strategy until the answer is not obvious from the sector.
+- **Second order.** Could someone guess it from "the category, but not the cliché"? Jazz that avoids navy and gold lands on mid-century record sleeve; food that avoids red lands on cream editorial with a serif. That is the trap one level down. Push again, using the library: the specific references chosen for this brief should be visible in the result, and the sector should not predict it.
+
+Vary across jobs. If the last three pieces used the same typeface pair, ground or layout, change it.
+
 ## Tells: what makes work look machine-made
 
-Check the render for these and remove them.
+If someone could look at the piece and say "AI made that" without doubt, it has failed. Check the render for these and remove them. ✓ marks the ones `check.mjs` detects.
+
+- ✓ Gradient-filled text
+- ✓ Glass panels: blur behind a translucent card
+- ✓ A coloured stripe down the side of a block as its accent
+- Rows of identical cards: icon, heading, two lines, repeated
+- A box around everything. Most things need no container; group with space
+- Big number, small label, gradient accent: the statistic template
 
 - Everything centred, everything the same visual weight
 - Purple-to-blue or pink-to-orange gradients as the idea; neon glow on dark
 - Glass cards, soft drop shadows and rounded rectangles around every block of text
-- Text with outline, shadow and gradient together
+- ✓ Text with outline, shadow and gradient together
 - Decoration that fills space: sparkles, blobs, swooshes, floating 3D shapes, emoji
 - Images that are over-smooth, symmetrical, centred, with waxy skin, impossible detail or teal-and-orange grading
 - Any lettering inside a generated image
@@ -84,6 +107,10 @@ Check the render for these and remove them.
 - Margins that differ on each side for no reason
 - Equal spacing between everything, so nothing groups
 - Stock metaphors: handshake, lightbulb, rocket, target
+
+## Spacing rhythm
+
+Vary spacing on purpose. The same gap everywhere is monotony; tight inside a group, generous between groups, and one large breath somewhere in the piece.
 
 ## Schools worth knowing
 
@@ -98,3 +125,7 @@ Use these to read references and to name a direction with the user.
 - **Editorial**: Brodovitch, Fleckhaus's Twen, Fred Woodward, current Bloomberg Businessweek and NYT Magazine.
 - **Contemporary identity**: Pentagram, Collins, Wolff Olins, Koto, Order, Porto Rocha.
 - **Vernacular**: hand-painted signs, Risograph zines, gig posters, packaging, football programmes. Often the right answer for food, nightlife and events.
+
+---
+
+The colour strategy, scene sentence, category-reflex check and several of the tells are adapted for print and social graphics from the Impeccable design skill (Apache 2.0), which is written for interfaces.

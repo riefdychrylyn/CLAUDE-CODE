@@ -35,3 +35,4 @@ Palette: ink navy #0f1a2e, paper #efe9dc, vermilion #e8492a. Type: Archivo (cond
 
 ## Open questions
 - Venue name and address are placeholders.
+- This example predates the category-reflex check and would not pass it: navy ground with a record-sleeve look is the second-order answer for a jazz night. It stays as a demonstration of the folder and the tools, not of the concept stage.

@@ -7,6 +7,8 @@ A Claude plugin that works as a graphic designer, from brief to finished artwork
 3. **Uses Google Flow in your Chrome** to generate and retouch photographs, illustration and textures, signed in as you.
 4. **Makes the graphics and the type itself.** Shapes, patterns and icons are drawn as vector. Every word is set as real type, never generated inside an image. Output is PNG and PDF.
 
+If the Impeccable design skill is installed, the designer also loads it at the taste and critique stages. Its colour strategy, dark-or-light scene test, category-reflex check and anti-pattern bans are adapted into `principles.md` for print and social work, so they apply either way.
+
 See `examples/late-set/` for a finished job folder.
 
 ## Install

@@ -123,7 +123,25 @@ try {
         w: r.width, h: r.height, fit: cs.objectFit,
       };
     });
+    // machine-made tells that can be detected from styles
+    const tells = [];
+    const pure = new Set(['rgb(0, 0, 0)', 'rgb(255, 255, 255)']);
+    const pureSeen = new Set();
+    for (const el of [canvas, ...canvas.querySelectorAll('*')]) {
+      if (off(el) || el instanceof SVGElement) continue;
+      const cs = getComputedStyle(el);
+      const name = el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/)[0] : '');
+      if ((cs.webkitBackgroundClip === 'text' || cs.backgroundClip === 'text') && /gradient/.test(cs.backgroundImage)) tells.push({ rule: 'gradient-text', where: name, msg: 'gradient-filled text; use one solid colour and get emphasis from size or weight' });
+      if ((cs.backdropFilter && cs.backdropFilter !== 'none') || (cs.webkitBackdropFilter && cs.webkitBackdropFilter !== 'none')) tells.push({ rule: 'glass', where: name, msg: 'backdrop blur (glass panel); use a flat panel in a palette colour or fix the image' });
+      const stripe = [['Left', cs.borderLeftWidth, cs.borderRightWidth], ['Right', cs.borderRightWidth, cs.borderLeftWidth]].find(([, a, b]) => parseFloat(a) > 1 && parseFloat(b) === 0 && parseFloat(cs.borderTopWidth) === 0 && parseFloat(cs.borderBottomWidth) === 0);
+      if (stripe) tells.push({ rule: 'side-stripe', where: name, msg: 'coloured stripe down one side of a block; group with space, a full rule above, or nothing' });
+      if (owners.has(el) && cs.textShadow !== 'none' && parseFloat(cs.webkitTextStrokeWidth) > 0) tells.push({ rule: 'effects', where: name, msg: 'text has both outline and shadow; pick neither, or one' });
+      if (pure.has(cs.backgroundColor) && el.getBoundingClientRect().width * el.getBoundingClientRect().height > cr.width * cr.height * 0.1) pureSeen.add(cs.backgroundColor === 'rgb(0, 0, 0)' ? '#000' : '#fff');
+      if (owners.has(el) && pure.has(cs.color)) pureSeen.add(cs.color === 'rgb(0, 0, 0)' ? '#000' : '#fff');
+    }
+    if (pureSeen.size) tells.push({ rule: 'pure-neutral', where: '', msg: `${[...pureSeen].join(' and ')} used as-is; tint neutrals slightly toward the palette (a warm paper, an ink with some colour in it)` });
     return {
+      tells,
       cw: cr.width, ch: cr.height, texts, images,
       fonts: [...famSeen].map(([family, ok]) => ({ family, ok })),
     };
@@ -209,6 +227,8 @@ try {
   live.filter((t) => ['left', 'start', 'justify'].includes(t.align)).forEach((t) => { if (!lefts.some((l) => Math.abs(l - t.rect.x) <= 3)) lefts.push(t.rect.x); });
   if (lefts.length > 4) add('WARN', 'alignment', `text starts on ${lefts.length} different left edges (${lefts.map(Math.round).sort((a, b) => a - b).join(', ')}px); align to fewer axes`);
 
+  for (const t of facts.tells) add('WARN', t.rule, t.msg, t.where);
+
   for (const im of facts.images.filter((i) => !i.off)) {
     if (!im.ok) { add('ERROR', 'image', 'did not load', im.where); continue; }
     const eff = im.fit === 'cover' ? Math.min(im.nw / im.w, im.nh / im.h) : im.fit === 'contain' ? Math.max(im.nw / im.w, im.nh / im.h) : im.nw / im.w;
@@ -223,7 +243,7 @@ try {
     console.log(JSON.stringify({ canvas: { w: facts.cw, h: facts.ch }, typefaces: fams, sizes, errors, warnings: warns, findings, text: live.map((t) => ({ where: t.where, fontSize: t.fontSize, family: t.family, contrast: t.contrast, lines: t.lines })) }, null, 2));
   } else {
     console.log(`canvas ${facts.cw}×${facts.ch} · ${live.length} text blocks · typefaces: ${fams.join(', ') || 'none'} · sizes: ${sizes.join(', ')}px`);
-    for (const f of findings.sort((a, b) => a.level.localeCompare(b.level))) console.log(`${f.level.padEnd(5)} ${f.rule.padEnd(10)} ${f.where ? f.where + ': ' : ''}${f.msg}`);
+    for (const f of findings.sort((a, b) => a.level.localeCompare(b.level))) console.log(`${f.level.padEnd(5)} ${f.rule.padEnd(13)} ${f.where ? f.where + ': ' : ''}${f.msg}`);
     console.log(findings.length ? `\n${errors} error(s), ${warns} warning(s)` : 'clean: no errors or warnings');
   }
   if (errors) process.exitCode = 1;

@@ -39,11 +39,13 @@ node scripts/library.mjs list --tags <relevant>
 node scripts/library.mjs sheet --tags <relevant>      # then Read the PNG it prints
 ```
 
+If the `impeccable` skill is installed, load it here as a second opinion on taste. It is written for interfaces, so take its judgement and leave its process: apply its shared design laws for colour, typography and layout, its absolute bans, its AI slop test and its brand register; skip its setup (this job's `brief.md` stands in for PRODUCT.md), its commands, and everything about motion, interaction, responsiveness and components. The parts that matter most are already adapted in `principles.md`, so the work does not depend on it. Where the two disagree on a print or social question, `principles.md` and the references win.
+
 Pick three to five references that fit the brief and write down, per reference, the specific move you are borrowing (a grid, a scale contrast, a crop, a palette relationship). Borrow moves, never a whole piece. If the library has nothing relevant, say so and offer to harvest (`references/library.md`); do not fall back on a default look.
 
 ### 3. Concept
 
-Write two or three routes in `brief.md`, one line each: the idea, the lead element (type, image or shape), the palette, the typeface pair, the references behind it. Pick one and say why. If the stakes are high or the routes differ a lot, show the user the routes before making assets. Then write the asset list: every image you need, its role, its aspect ratio, and where the type will sit on it.
+Write two or three routes in `brief.md`, one line each: the idea, the lead element (type, image or shape), the colour strategy and palette, the typeface pair, the references behind it. Include the one-sentence physical scene that settles dark or light ground. Run the category-reflex check from `principles.md` on each route and drop any route the sector alone would predict. Pick one and say why. If the stakes are high or the routes differ a lot, show the user the routes before making assets. Then write the asset list: every image you need, its role, its aspect ratio, and where the type will sit on it.
 
 ### 4. Assets
 
@@ -66,7 +68,7 @@ Before showing anything, answer these honestly in your head, looking at the rend
 
 1. In one second, what do you see first? Is that the single message from the brief?
 2. Squint. Are there three clear levels, or is it grey porridge?
-3. Would this sit comfortably beside the references, or does it look machine-made (see "Tells" in `principles.md`)?
+3. Would this sit comfortably beside the references, or could someone say "AI made that" without doubt (see "Tells" and the category-reflex check in `principles.md`; with `impeccable` installed, its slop test too)?
 4. Is every element earning its place? Remove one thing and check whether it got better.
 5. Is every word of the supplied copy present, spelled exactly, with nothing invented?
 
