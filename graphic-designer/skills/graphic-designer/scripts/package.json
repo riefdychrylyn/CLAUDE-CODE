@@ -1,0 +1,7 @@
+{
+  "name": "graphic-designer-scripts",
+  "private": true,
+  "type": "module",
+  "description": "Render, check and reference-library tools for the graphic-designer skill",
+  "dependencies": { "playwright-core": "^1.50.0" }
+}

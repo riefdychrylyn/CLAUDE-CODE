@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{TITLE}}</title>
+<!-- Typefaces: load at most two families. Replace with the pair chosen for this brief. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=block" rel="stylesheet">
+<style>
+  :root {
+    /* canvas */
+    --w: {{W}}px;
+    --h: {{H}}px;
+    --u: {{U}}px;            /* 1% of the short side: size everything in units of this */
+    --margin: calc(var(--u) * 6);
+    --cols: 12;
+    --gutter: calc(var(--u) * 2);
+
+    /* type scale: one ratio, few steps. Change the ratio, not individual sizes. */
+    --ratio: 1.5;
+    --t0: calc(var(--u) * 2.2);                  /* small print, labels */
+    --t1: calc(var(--t0) * var(--ratio));        /* body */
+    --t2: calc(var(--t1) * var(--ratio));        /* subhead */
+    --t3: calc(var(--t2) * var(--ratio));        /* headline */
+    --t4: calc(var(--t3) * var(--ratio) * var(--ratio)); /* display */
+
+    /* colour: one ground, one ink, one accent. Add a fourth only with a reason. */
+    --ground: #f2efe8;
+    --ink: #141414;
+    --accent: #d7352a;
+
+    --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+    --text: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: #8a8a8a; }
+  body { display: grid; place-items: center; min-height: 100vh; }
+
+  .canvas {
+    position: relative; width: var(--w); height: var(--h); overflow: hidden;
+    background: var(--ground); color: var(--ink);
+    font-family: var(--text); font-size: var(--t1); line-height: 1.4;
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+    font-kerning: normal; font-variant-ligatures: common-ligatures;
+  }
+  /* Full-bleed layers (photos from Flow, colour fields, SVG) sit under the grid. */
+  .bleed { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  /* The layout grid. Place children with grid-column / grid-row. */
+  .grid {
+    position: absolute; inset: var(--margin);
+    display: grid; grid-template-columns: repeat(var(--cols), 1fr); column-gap: var(--gutter);
+    grid-template-rows: repeat(12, 1fr);
+  }
+
+  /* render.mjs --grid shows the columns and margins */
+  html.grid .canvas::after {
+    content: ""; position: absolute; inset: var(--margin); pointer-events: none; z-index: 99;
+    outline: 1px solid rgba(255, 0, 80, .8);
+    background: repeating-linear-gradient(to right,
+      rgba(255, 0, 80, .16) 0,
+      rgba(255, 0, 80, .16) calc((100% - (var(--cols) - 1) * var(--gutter)) / var(--cols)),
+      transparent calc((100% - (var(--cols) - 1) * var(--gutter)) / var(--cols)),
+      transparent calc((100% - (var(--cols) - 1) * var(--gutter)) / var(--cols) + var(--gutter)));
+  }
+
+  /* --- this design --- */
+</style>
+</head>
+<body>
+<div class="canvas">
+  <!-- <img class="bleed" src="assets/hero.png" alt=""> -->
+  <div class="grid">
+  </div>
+</div>
+</body>
+</html>

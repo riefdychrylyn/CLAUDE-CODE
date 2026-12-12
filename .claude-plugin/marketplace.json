@@ -1,0 +1,11 @@
+{
+  "name": "rifdi-tools",
+  "owner": { "name": "Rifdi" },
+  "plugins": [
+    {
+      "name": "graphic-designer",
+      "source": "./graphic-designer",
+      "description": "AI graphic designer: brief intake, a taste library of human-made references, Google Flow via Chrome for imagery, and real typography composited and checked against design rules."
+    }
+  ]
+}

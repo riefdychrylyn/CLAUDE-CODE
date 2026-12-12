@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>late-set</title>
+<!-- Typefaces: load at most two families. Replace with the pair chosen for this brief. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Newsreader:ital,opsz,wght@1,6..72,400&display=block" rel="stylesheet">
+<style>
+  :root {
+    /* canvas */
+    --w: 1080px;
+    --h: 1350px;
+    --u: 10.8px;            /* 1% of the short side: size everything in units of this */
+    --margin: calc(var(--u) * 6);
+    --cols: 12;
+    --gutter: calc(var(--u) * 2);
+
+    /* type scale: one ratio, few steps. Change the ratio, not individual sizes. */
+    --ratio: 1.5;
+    --t0: calc(var(--u) * 2.2);                  /* small print, labels */
+    --t1: calc(var(--t0) * var(--ratio));        /* body */
+    --t2: calc(var(--t1) * var(--ratio));        /* subhead */
+    --t3: calc(var(--t2) * var(--ratio));        /* headline */
+    --t4: calc(var(--t3) * var(--ratio) * var(--ratio)); /* display */
+
+    /* colour: one ground, one ink, one accent. Add a fourth only with a reason. */
+    --ground: #0f1a2e;
+    --ink: #efe9dc;
+    --accent: #e8492a;
+
+    --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+    --text: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: #8a8a8a; }
+  body { display: grid; place-items: center; min-height: 100vh; }
+
+  .canvas {
+    position: relative; width: var(--w); height: var(--h); overflow: hidden;
+    background: var(--ground); color: var(--ink);
+    font-family: var(--text); font-size: var(--t1); line-height: 1.4;
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+    font-kerning: normal; font-variant-ligatures: common-ligatures;
+  }
+  /* Full-bleed layers (photos from Flow, colour fields, SVG) sit under the grid. */
+  .bleed { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  /* The layout grid. Place children with grid-column / grid-row. */
+  .grid {
+    position: absolute; inset: var(--margin);
+    display: grid; grid-template-columns: repeat(var(--cols), 1fr); column-gap: var(--gutter);
+    grid-template-rows: repeat(12, 1fr);
+  }
+
+  /* render.mjs --grid shows the columns and margins */
+  html.grid .canvas::after {
+    content: ""; position: absolute; inset: var(--margin); pointer-events: none; z-index: 99;
+    outline: 1px solid rgba(255, 0, 80, .8);
+    background: repeating-linear-gradient(to right,
+      rgba(255, 0, 80, .16) 0,
+      rgba(255, 0, 80, .16) calc((100% - (var(--cols) - 1) * var(--gutter)) / var(--cols)),
+      transparent calc((100% - (var(--cols) - 1) * var(--gutter)) / var(--cols)),
+      transparent calc((100% - (var(--cols) - 1) * var(--gutter)) / var(--cols) + var(--gutter)));
+  }
+
+  /* --- this design --- */
+  .disc { position: absolute; right: calc(var(--u) * -62); bottom: calc(var(--u) * -40); width: calc(var(--u) * 110); height: calc(var(--u) * 110); }
+  .title {
+    grid-column: 1 / -1; grid-row: 1; align-self: start;
+    font-family: var(--display); font-stretch: 62%; font-weight: 800;
+    font-size: calc(var(--u) * 35.5); line-height: .84; letter-spacing: -.015em; text-transform: uppercase;
+    margin-left: calc(var(--u) * -1.2);
+  }
+  .title em { font-style: normal; color: var(--accent); }
+  .kicker {
+    grid-column: 1 / 8; grid-row: 8; align-self: end; white-space: nowrap;
+    font-family: "Newsreader", Georgia, serif; font-style: italic; font-size: var(--t2); line-height: 1.15;
+  }
+  .meta { grid-column: 1 / 6; grid-row: 10 / 13; align-self: end; display: grid; row-gap: calc(var(--u) * 2.2); }
+  .label { font-size: var(--t0); font-weight: 600; letter-spacing: .12em; text-transform: uppercase; line-height: 1.35; }
+  .label span { display: block; color: var(--accent); }
+  .rule { width: calc(var(--u) * 9); height: calc(var(--u) * .5); background: var(--ink); }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <!-- Graphic element: a record cropped by the corner, drawn as vector so it stays sharp at any size. -->
+  <svg class="disc" viewBox="0 0 1000 1000" aria-hidden="true">
+    <circle cx="500" cy="500" r="500" fill="#e8492a"/>
+    <g fill="none" stroke="#0f1a2e" stroke-opacity=".22" stroke-width="2.5">
+      <circle cx="500" cy="500" r="470"/><circle cx="500" cy="500" r="438"/><circle cx="500" cy="500" r="410"/>
+      <circle cx="500" cy="500" r="372"/><circle cx="500" cy="500" r="345"/><circle cx="500" cy="500" r="300"/>
+      <circle cx="500" cy="500" r="268"/><circle cx="500" cy="500" r="242"/>
+    </g>
+    <circle cx="500" cy="500" r="172" fill="#efe9dc"/>
+    <circle cx="500" cy="500" r="20" fill="#0f1a2e"/>
+  </svg>
+  <div class="grid">
+    <h1 class="title">Late<br><em>Set</em></h1>
+    <p class="kicker">Four players, two sets,<br>no setlist.</p>
+    <div class="meta">
+      <div class="rule"></div>
+      <p class="label"><span>Fridays</span>Doors 9.30 pm</p>
+      <p class="label"><span>The Cellar Room</span>14 Harbour Lane</p>
+    </div>
+  </div>
+</div>
+</body>
+</html>
