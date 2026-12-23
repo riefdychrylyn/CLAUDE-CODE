@@ -70,7 +70,7 @@ const clean = s => {
 };
 const pack = () => JSON.stringify({app: KEY, version: 1, units: 'metres', ...S, items: S.items.map(({id, ...i}) => i)}, null, 1);
 
-let S = portal(), sel = null, view = '3d', show = false, past = [], future = [], now = '', saved = null, solo = true, by = {m: .5, a: 15}; // solo: a block in a row is moved on its own; by: how far one press of a button goes
+let S = portal(), sel = null, view = '3d', show = false, past = [], future = [], now = '', saved = null, solo = true, by = {m: .5, a: 15, s: 10}; // solo: a block in a row is moved on its own; by: how far one press of a button goes, in metres, degrees and percent
 let also = new Set(), many = false, own = false; // also: ids selected besides sel; many: every click adds or removes; own: a selection turns item by item, each on its spot
 const cur = () => S.items.find(i => i.id === sel), picked = () => S.items.filter(i => i.id === sel || also.has(i.id));
 
@@ -175,6 +175,14 @@ const r4 = v => Math.round(v * 1e4) / 1e4; // a turned row keeps tenths of a mil
 const carry = (i, x, y, z) => { for (const j of mates(i)) if (!j.locked) { j.x = r4(j.x + i.x - x); j.y = Math.max(0, r4(j.y + i.y - y)); j.z = r4(j.z + i.z - z); place(j); } }; // the rest of a row follows
 const pose = i => { const L = [i, ...mates(i).filter(j => !j.locked)]; return {L: L.map(j => ({j, x: j.x, z: j.z, r: j.r})), x: L.reduce((s, j) => s + j.x, 0) / L.length, z: L.reduce((s, j) => s + j.z, 0) / L.length}; };
 const spin = (p, deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), n = Math.sin(a); for (const o of p.L) { const X = o.x - p.x, Z = o.z - p.z; if (!(own && also.size)) { o.j.x = r4(p.x + X * c + Z * n); o.j.z = r4(p.z - X * n + Z * c); } o.j.r = r2(((o.r + deg + 180) % 360 + 360) % 360 - 180); place(o.j); } }; // about the vertical, round the middle of the item or row
+const grown = i => { const p = pose(i); for (const o of p.L) Object.assign(o, {y: o.j.y, w: o.j.w, h: o.j.h, d: o.j.d, e: edges(o.j)});
+  for (const o of p.L) o.on = p.L.find(q => q !== o && q.h > .03 && Math.abs(q.e.y1 - o.y) < .02 && q.e.x0 < o.e.x1 && q.e.x1 > o.e.x0 && q.e.z0 < o.e.z1 && q.e.z1 > o.e.z0); // what it stands on, if that is being resized too
+  p.L.sort((a, b) => a.y - b.y); p.clear = Math.min(...p.L.map(o => o.e.z0)) > -.005; return p; };
+const grow = (p, f) => { // scale round the shared middle, or each on its spot; things keep standing on what they stood on; stops before any item gets too small or too big, so proportions hold
+  for (const o of p.L) if (!TYPES[o.j.type].fixed) for (const k of ['w', 'd', ...(TYPES[o.j.type].flat ? [] : ['h'])]) f = clamp(f, .02 / o[k], (k === 'h' ? 60 : 200) / o[k]);
+  for (const o of p.L) { const j = o.j, t = TYPES[j.type]; if (!(own && also.size)) { j.x = r4(p.x + (o.x - p.x) * f); j.z = r4(p.z + (o.z - p.z) * f); } if (!t.fixed) { j.w = r4(o.w * f); j.d = r4(o.d * f); if (!t.flat) j.h = r4(o.h * f); } j.y = o.on ? r4(o.on.j.y + o.on.j.h) : o.y; }
+  const out = p.clear ? Math.min(0, ...p.L.map(o => edges(o.j).z0)) : 0; for (const o of p.L) { o.j.z = r4(o.j.z - out); build(o.j); } // never grows through the back wall
+  return f; };
 const place = i => { const g = meshes.get(i.id); if (g) { g.position.set(i.x, i.y, i.z); g.rotation.y = i.r * Math.PI / 180; } };
 const build = i => {
   let g = meshes.get(i.id); if (g) free(g); else { g = new T.Group(); g.userData.id = i.id; meshes.set(i.id, g); stage.add(g); }
@@ -242,7 +250,7 @@ const go = v => {
   sun.castShadow = !flat; S.items.forEach(i => i.type === 'canopy' && build(i)); size(); ctl.update(); for (const b of $('views').children) if (b.dataset.v) b.setAttribute('aria-pressed', b.dataset.v === v);
   pov();
 };
-const hint = () => { $('hint').textContent = view === 'eye' ? `What a 1.6 m guest sees${eye.y ? ' from up on the stage' : `, ${Math.max(0, eye.z - lip()).toFixed(1)} m from the stage`}. Drag to look around, arrow keys to walk.` : many ? 'Click items to add them to the selection, or click again to take them out.' : also.size ? `${also.size + 1} items selected. Drag any of them to move them all.${view === 'front' || view === 'side' ? ' To turn them, use 3D or Plan.' : ' Curved arrow: turn.'}` : sel ? (view === '3d' ? 'Drag it to move it. Floor arrow: back and forth. Curved arrow: turn. Top arrow: lift. Dots: resize.' : view === 'plan' ? 'Drag it to move it. Straight arrow: back and forth. Curved arrow: turn. Dots: resize.' : 'Drag it to move it. Pull a dot to resize. To turn it, use 3D or Plan.') : view === '3d' ? 'Click anything to select it, Shift-click to add more. Drag empty space to turn the view, scroll to zoom.' : 'Click anything to select it, Shift-click to add more. Drag empty space to slide the view, scroll to zoom.'; };
+const hint = () => { $('hint').textContent = view === 'eye' ? `What a 1.6 m guest sees${eye.y ? ' from up on the stage' : `, ${Math.max(0, eye.z - lip()).toFixed(1)} m from the stage`}. Drag to look around, arrow keys to walk.` : many ? 'Click items to add them to the selection, or click again to take them out.' : sel && mates(cur()).length ? `${mates(cur()).length + 1} items selected. Drag any of them to move them all.${view === 'front' || view === 'side' ? ' To turn them, use 3D or Plan.' : ' Blue arrows: slide, turn, resize.'}` : sel ? (view === '3d' ? 'Drag it to move it. Straight arrows: slide. Curved arrow: turn. Top arrow: lift. Dots: resize.' : view === 'plan' ? 'Drag it to move it. Straight arrows: slide. Curved arrow: turn. Dots: resize.' : 'Drag it, or pull an arrow, to move it. Pull a dot to resize. To turn it, use 3D or Plan.') : view === '3d' ? 'Click anything to select it, Shift-click to add more. Drag empty space to turn the view, scroll to zoom.' : 'Click anything to select it, Shift-click to add more. Drag empty space to slide the view, scroll to zoom.'; };
 
 /* ---------- selection marks: size lines, handles, labels ---------- */
 let tags = [], grips = [];
@@ -262,14 +270,18 @@ const mark = () => {
     }
     if (!i.locked) {
       const grip = (k, x, y, z, G) => { const o = new T.Mesh(G || new T.SphereGeometry(1, 16, 12), new T.MeshBasicMaterial({color: col, depthTest: false, transparent: true})); o.renderOrder = 10; o.position.copy(local(i, x, y, z)); o.userData.grip = k; gizmo.add(o); grips.push(o); };
-      const t = TYPES[i.type], p = pose(i), foot = Math.min(...p.L.map(({j}) => j.y)); if (!t.fixed && !also.size) { if (view !== 'side') grip('w', W, H / 2, 0); if (view !== 'plan' && !t.flat) grip('h', 0, H, 0); if (view !== 'front') grip('d', 0, H / 2, D); }
-      if (view === '3d') { grip('y', 0, H, 0, new T.ConeGeometry(1, 2.4, 14).translate(0, 5, 0)); const g = grips[grips.length - 1]; g.userData.off = new T.Vector3(0, 5, 0); if (also.size) g.position.set(p.x, Math.max(...p.L.map(({j}) => j.y + j.h)), p.z); }
+      const t = TYPES[i.type], p = pose(i), foot = Math.min(...p.L.map(({j}) => j.y)), top = Math.max(...p.L.map(({j}) => j.y + j.h)), multi = p.L.length > 1; if (!t.fixed && !multi) { if (view !== 'side') grip('w', W, H / 2, 0); if (view !== 'plan' && !t.flat) grip('h', 0, H, 0); if (view !== 'front') grip('d', 0, H / 2, D); }
+      const last = () => grips[grips.length - 1], cone = (h, x) => new T.ConeGeometry(1.5, 2.8, 14).rotateX(h * Math.PI / 2).translate(0, 0, h * x), two = [cone(1, 3.4), cone(-1, 3.4), new T.CylinderGeometry(.5, .5, 4.2, 8).rotateX(Math.PI / 2)], across = () => two.map(g => g.clone().rotateY(Math.PI / 2));
+      grip('y', 0, H, 0, new T.ConeGeometry(1, 2.4, 14).translate(0, 5, 0)); last().userData.off = new T.Vector3(0, 5, 0); if (multi) last().position.set(p.x, top, p.z); if (view === 'plan') { gizmo.remove(last()); last().geometry.dispose(); last().material.dispose(); grips.pop(); }
+      if (view === 'front' || view === 'side') { const k = view === 'front' ? 'x' : 'z'; grip(k, 0, 0, 0, merge((k === 'x' ? across() : two).map(g => g.translate(0, -5, 0)))); last().position.set(p.x, foot, p.z); last().userData.off = new T.Vector3(0, -5, 0); last().userData.reach = 26; } // below the item: left and right from the front, back and forth from the side
       if (view === '3d' || view === 'plan') {
         // both sit on a ring round the item or row: straight arrow (always along the room) front left, curved arrow front right
-        const R = Math.min(3, Math.max(...p.L.map(({j}) => Math.hypot(j.x - p.x, j.z - p.z) + Math.hypot(j.w, j.d) / 2)) + .35), q = [], at = a => [p.x + R * Math.sin(a), foot + .02, p.z + R * Math.cos(a)], turning = act?.k === 'turn', a0 = Math.PI / 4 + (turning ? (i.r - act.was.r) * Math.PI / 180 : 0);
+        const px = cam === ortho ? (ortho.top - ortho.bottom) / ortho.zoom / box.clientHeight : 2 * Math.tan(persp.fov * Math.PI / 360) * cam.position.distanceTo(tmp.set(p.x, foot, p.z)) / box.clientHeight;
+        const R = Math.max(66 * px, Math.min(3, Math.max(...p.L.map(({j}) => Math.hypot(j.x - p.x, j.z - p.z) + Math.hypot(j.w, j.d) / 2)) + .35)), q = [], at = a => [p.x + R * Math.sin(a), foot + .02, p.z + R * Math.cos(a)], turning = act?.k === 'turn', a0 = Math.PI / 4 + (turning ? (i.r - act.was.r) * Math.PI / 180 : 0);
         for (let k = 0; k < 64; k++) q.push(...at(k * Math.PI / 32), ...at((k + 1) * Math.PI / 32)); const ring = segs(q, col, {depthTest: false, transparent: true, opacity: .55}); ring.renderOrder = 9; gizmo.add(ring);
-        const knob = (k, a, gs, text) => { grip(k, 0, 0, 0, merge(gs)); const g = grips[grips.length - 1]; g.position.set(...at(a)); g.userData.reach = 26; tag(g.position.clone(), text, k); return g; };
-        if (!turning) knob('z', -Math.PI / 4, [new T.ConeGeometry(1.5, 2.8, 14).rotateX(Math.PI / 2).translate(0, 0, 3.4), new T.ConeGeometry(1.5, 2.8, 14).rotateX(-Math.PI / 2).translate(0, 0, -3.4), new T.CylinderGeometry(.5, .5, 4.2, 8).rotateX(Math.PI / 2)], 'Back and forth');
+        const knob = (k, a, gs, text) => { grip(k, 0, 0, 0, merge(gs)); const g = last(); g.position.set(...at(a)); g.userData.reach = 26; tag(g.position.clone(), text, k); return g; };
+        if (!turning) { knob('z', -Math.PI / 4, two, 'Back and forth'); knob('x', 0, across(), 'Left and right'); }
+        if (!turning && sized(i, 'w').length && multi) knob('scale', Math.PI / 2, across(), act?.k === 'scale' && act.f ? `${Math.round(act.f * 100)}%` : 'Resize');
         knob('turn', a0, [new T.TorusGeometry(2, .5, 8, 24, 4.7).rotateX(Math.PI / 2), new T.ConeGeometry(1.4, 2.4, 12).rotateX(Math.PI / 2).translate(2, 0, .8)], also.size ? (turning ? `Turn ${r2(((i.r - act.was.r + 180) % 360 + 360) % 360 - 180)}°` : 'Turn') : i.r ? `Turn ${r2(i.r)}°` : 'Turn').rotation.y = a0;
       }
     }
@@ -281,7 +293,7 @@ const paint = () => {
   requestAnimationFrame(paint); if (!dirty || !gl) return; dirty = false; const w = box.clientWidth, h = box.clientHeight;
   for (const g of grips) g.scale.setScalar(cam === ortho ? (ortho.top - ortho.bottom) / ortho.zoom / h * 7 : cam.position.distanceTo(g.position) * .0095 * Math.max(.7, 600 / h));
   gl.render(scene, cam);
-  for (const [e, p, c] of tags) { tmp.copy(p).project(cam); const off = tmp.z > 1; e.style.display = off ? 'none' : ''; e.style.transform = `translate(${((tmp.x + 1) / 2 * w).toFixed(1)}px,${((1 - tmp.y) / 2 * h).toFixed(1)}px) translate(${c === 'z' ? '-100%' : c === 'turn' ? '0' : '-50%'},${c === 'who' ? '-125%' : '-50%'}) translateX(${c === 'z' ? -20 : c === 'turn' ? 22 : 0}px)`; }
+  for (const [e, p, c] of tags) { tmp.copy(p).project(cam); const off = tmp.z > 1; e.style.display = off ? 'none' : ''; e.style.transform = `translate(${((tmp.x + 1) / 2 * w).toFixed(1)}px,${((1 - tmp.y) / 2 * h).toFixed(1)}px) translate(${c === 'z' ? '-100%' : c === 'turn' || c === 'scale' ? '0' : '-50%'},${c === 'who' ? '-125%' : '-50%'}) translate(${c === 'z' ? -20 : c === 'turn' ? 22 : c === 'scale' ? 30 : 0}px,${c === 'x' ? 26 : 0}px)`; }
 };
 
 /* ---------- moving and resizing with the pointer ---------- */
@@ -305,7 +317,8 @@ const down = e => {
   if (near && near[1] > 0) {
     const k = near[0].userData.grip;
     if (k === 'turn') { const p = pose(i), plane = new T.Plane(new T.Vector3(0, 1, 0), -near[0].position.y); if (ray.ray.intersectPlane(plane, tmp)) { act = {...act, k, plane, p, a0: Math.atan2(tmp.x - p.x, tmp.z - p.z), was: {...i}}; ctl.enabled = false; gl.domElement.setPointerCapture(e.pointerId); } return; }
-    const dir = k === 'z' ? new T.Vector3(0, 0, 1) : k === 'h' || k === 'y' ? new T.Vector3(0, 1, 0) : (k === 'w' ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 0, 1)).applyAxisAngle(new T.Vector3(0, 1, 0), i.r * Math.PI / 180), o = near[0].position.clone(), s = along(o, dir);
+    if (k === 'scale') { const p = grown(i), plane = new T.Plane(new T.Vector3(0, 1, 0), -near[0].position.y); if (ray.ray.intersectPlane(plane, tmp)) { act = {...act, k, plane, p, d0: Math.max(.05, Math.hypot(tmp.x - p.x, tmp.z - p.z)), was: {...i}}; ctl.enabled = false; gl.domElement.setPointerCapture(e.pointerId); } return; }
+    const dir = k === 'x' ? new T.Vector3(1, 0, 0) : k === 'z' ? new T.Vector3(0, 0, 1) : k === 'h' || k === 'y' ? new T.Vector3(0, 1, 0) : (k === 'w' ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 0, 1)).applyAxisAngle(new T.Vector3(0, 1, 0), i.r * Math.PI / 180), o = near[0].position.clone(), s = along(o, dir);
     if (s !== null) { act = {...act, k, dir, o, s, was: {...i}}; ctl.enabled = false; }
   } else { const q = grab(), h = q && {p: q.point}; if (h) { // the selected item can be dragged even when something else is in front
     const n = view === 'front' ? new T.Vector3(0, 0, 1) : view === 'side' ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 1, 0); act = {...act, k: 'move', plane: new T.Plane().setFromNormalAndCoplanarPoint(n, h.p), p: h.p.clone(), was: {...i}}; ctl.enabled = false; } }
@@ -315,14 +328,15 @@ const move = e => {
   if (!act?.k) { if (gl && e.pointerType === 'mouse' && !e.buttons && cur()) { cast(e); gl.domElement.style.cursor = !cur().locked && grab() ? 'move' : 'grab'; } return; }
   if (!act.go && Math.hypot(e.clientX - act.x, e.clientY - act.y) < 4) return; act.go = 1; cast(e); const i = cur(), a = act.was; if (!i) return; const {x, y, z} = i, f = low(i);
   if (act.k === 'turn') { if (!ray.ray.intersectPlane(act.plane, tmp)) return; let g = (Math.atan2(tmp.x - act.p.x, tmp.z - act.p.z) - act.a0) * 180 / Math.PI; if (!e.shiftKey) g = Math.round((a.r + g) / 5) * 5 - a.r; spin(act.p, g); }
+  else if (act.k === 'scale') { if (!ray.ray.intersectPlane(act.plane, tmp)) return; const v = Math.hypot(tmp.x - act.p.x, tmp.z - act.p.z) / act.d0; act.f = grow(act.p, clamp(e.shiftKey ? v : Math.round(v * 20) / 20, .05, 20)); }
   else if (act.k === 'move') { if (!ray.ray.intersectPlane(act.plane, tmp)) return; const q = tmp.clone().sub(act.p), ax = view === 'front' ? ['x', 'y'] : view === 'side' ? ['z', 'y'] : ['x', 'z'];
     if (q.length() > 200) return; for (const k of ax) { i[k] = r2(snap(a[k] + q[k])); } magnet(i, ax); if (ax[1] === 'y') i.y = Math.max(f, i.y); place(i); carry(i, x, y, z); }
   else { const s = along(act.o, act.dir); if (s === null) return; const v = s - act.s;
-    if (act.k === 'z') { i.z = r2(snap(a.z + v)); magnet(i, ['z']); place(i); carry(i, x, y, z); }
+    if (act.k === 'z' || act.k === 'x') { i[act.k] = r2(snap(a[act.k] + v)); magnet(i, [act.k]); place(i); carry(i, x, y, z); }
     else if (act.k === 'y') { i.y = Math.max(f, r2(snap(a.y + v))); magnet(i, ['y']); i.y = Math.max(f, i.y); place(i); carry(i, x, y, z); } else { resize(i, act.k, r2(Math.max(S.snap || .05, snap(a[act.k] + v))), a); build(i); } }
   mark(); sync();
 };
-const up = () => { if (!act) return; if (ctl) ctl.enabled = true; const a = act; act = null; if (a.go) commit(); };
+const up = () => { if (!act) return; if (ctl) ctl.enabled = true; const a = act; act = null; if (a.go) commit(); if (a.k === 'turn' || a.k === 'scale') mark(); };
 const click = e => { if (!gl || view === 'eye') return; cast(e); const h = pick(); if (many || e.shiftKey || e.metaKey || e.ctrlKey) { if (h) toggle(h.id); } else if (h?.id !== sel || also.size) choose(h?.id || null); };
 // width grows from the left edge when pulled, depth from the back edge, height from the underside
 const resize = (i, k, v, from = i) => { const old = from[k], b = (v - old) / 2, q = i.r * Math.PI / 180; i[k] = v; if (k === 'w') { i.x = from.x + b * Math.cos(q); i.z = from.z - b * Math.sin(q); } if (k === 'd') { i.x = from.x + b * Math.sin(q); i.z = from.z + b * Math.cos(q); } };
@@ -366,7 +380,7 @@ const sync = () => { document.querySelectorAll('#edit input').forEach(n => n.syn
 const facts = () => {
   const i = cur(), p = $('facts'); if (!i || !p) return; const top = i.y + i.h, out = [`Top edge ${m(top)} off the floor, ${(top / PERSON).toFixed(1)} times the 1.6 m person.`];
   if (SCREENS[i.type]) { const c = cabs(i); out.push(`About ${c.n} half-metre LED cabinets, ${c.px} × ${c.py} pixels${i.type === 'tower' ? ' across its full outline' : ''}.`); } if (i.type === 'projector') { const W = i.dist / i.ratio; out.push(`Throws an image ${m(W)} wide and ${m(W * 9 / 16)} high (16:9).`); } if (i.type === 'crowd') out.push(`${(i.w * i.d / i.n).toFixed(1)} m² each in this area.`); if (i.type === 'person') out.push('Height is fixed at 1.60 m, so it always stays a true reference.');
-  const k0 = row(i).length; if (k0) out.push(solo ? `One of ${k0 + 1} in a row. Moving and turning affects this one only.` : `One of ${k0 + 1} in a row. Moving and turning affects the whole row.`);
+  const k0 = row(i).length; if (k0) out.push(solo ? `One of ${k0 + 1} in a row. Moving, turning and resizing affects this one only.` : `One of ${k0 + 1} in a row. Moving, turning and resizing affects the whole row.`);
   p.textContent = out.join(' ');
   // the selected item beside the person, at one scale
   const W = 264, H = 120, w = half(i)[0] * 2, k = Math.min((H - 14) / Math.max(i.h, PERSON), (W - 24) / (w + .9)), x0 = (W - (w + .9) * k) / 2, y = H - 6, px = x0 + .25 * k, bx = x0 + .9 * k, P = 'var(--ink)';
@@ -385,17 +399,20 @@ const editor = () => {
   const pad = () => [el('div', {className: 'grid two', id: 'pad'},
       ...[['← Left', 'b-left', () => slide('x', -by.m)], ['→ Right', 'b-right', () => slide('x', by.m)], ['↑ Up', 'b-up', () => slide('y', by.m)], ['↓ Down', 'b-down', () => slide('y', -by.m)], ['↖ Back', 'b-back', () => slide('z', -by.m)], ['↘ Forward', 'b-fwd', () => slide('z', by.m)], ['↺ Turn left', 'b-ccw', () => turn(by.a)], ['↻ Turn right', 'b-cw', () => turn(-by.a)]].map(([x, id, f]) => b(x, f, {id, disabled: L})),
       field('f-by', 'Each press, m', () => by.m, v => by.m = v, {min: .01, max: 20}), field('f-ba', 'Each turn, °', () => by.a, v => by.a = v, {min: 1, max: 180, step: 5}))];
+  const dims = () => el('div', {className: 'grid'}, ...[['w', 'Width'], ['h', 'Height'], ['d', 'Depth']].map(([k, x]) => { const f = field('f-' + k, x, () => { const A = sized(i, k), a = A[0] || i; return A.every(j => Math.abs(j[k] - a[k]) < .005) ? r2(a[k]) : ''; }, v => { setSize(i, k, v); mark(); facts(); }, {min: .02, max: k === 'h' ? 60 : 200, off: L || !sized(i, k).length}); f.lastChild.placeholder = 'Mixed'; return f; }));
+  const zoom = () => [el('div', {className: 'grid two'}, b('− Smaller', () => scale(1 / (1 + by.s / 100)), {id: 'b-small', disabled: L}), b('+ Bigger', () => scale(1 + by.s / 100), {id: 'b-big', disabled: L})), field('f-bs', 'Each resize, %', () => by.s, v => by.s = v, {min: 1, max: 100, step: 5})];
   if (also.size) {
     const P = picked(), how = (x, v, id) => on(b(x, () => { own = v; editor(); $(id).focus(); }, {id}), own === v);
     E.replaceChildren(el('h2', {id: 'count', textContent: `${P.length} items selected`}), el('p', {className: 'note', textContent: P.slice(0, 8).map(j => j.name).join(', ') + (P.length > 8 ? ` and ${P.length - 8} more` : '')}), el('div', {className: 'acts'}, more(), b('Clear selection', () => { several(false); choose(null); }, {id: 'b-clear'})),
-      el('h2', {textContent: 'Move and turn together'}), ...pad(), el('p', {className: 'note', textContent: 'When turning:'}), el('div', {className: 'grid two'}, how('As one group', false, 'b-grp'), how('Each on its spot', true, 'b-own')),
+      el('h2', {textContent: 'Move and turn together'}), ...pad(), el('p', {className: 'note', textContent: 'When turning or resizing:'}), el('div', {className: 'grid two'}, how('As one group', false, 'b-grp'), how('Each on its spot', true, 'b-own')),
+      el('h2', {textContent: 'Resize together'}), ...zoom(), el('p', {className: 'note', textContent: 'Or give them all the same size, in metres:' }), dims(), ...(P.some(j => TYPES[j.type].fixed) ? [el('p', {className: 'note', textContent: 'The 1.6 m person moves with the rest but keeps its size.'})] : []),
       el('div', {className: 'acts'}, b('Centre them', centre), b('Copy', copy, {id: 'b-copy'}), b('Mirror copy', mirror), b('Delete', del, {id: 'b-del'}))); return;
   }
-  const t = TYPES[i.type], live = f => v => { f(v); build(i); mark(); facts(); }, shift = f => live(v => { const {x, y, z} = i; f(v); carry(i, x, y, z); }), dim = (k, x) => field('f-' + k, x, () => r2(i[k]), live(v => { if (k === 'w') i.w = v; else resize(i, k, v); }), {min: .02, max: k === 'h' ? 60 : 200, off: L || t.fixed || (k === 'h' && t.flat)});
+  const t = TYPES[i.type], live = f => v => { f(v); build(i); mark(); facts(); }, shift = f => live(v => { const {x, y, z} = i; f(v); carry(i, x, y, z); });
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.id = 'scale'; svg.setAttribute('viewBox', '0 0 264 120'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Selected item beside the 1.6 m person, at the same scale');
   E.replaceChildren(field('f-name', 'Name', () => i.name, v => { i.name = v || t.label; list(); }, {type: 'text'}), svg, el('p', {className: 'note', id: 'facts'}),
     el('h2', {textContent: 'Move and turn'}), ...picker(i, b), ...pad(),
-    el('h2', {textContent: 'Size in metres'}), el('div', {className: 'grid'}, dim('w', 'Width'), dim('h', 'Height'), dim('d', 'Depth')),
+    el('h2', {textContent: 'Size in metres'}), ...(mates(i).length ? zoom() : []), dims(),
     el('h2', {textContent: 'Position in metres'}), el('div', {className: 'grid two'},
       field('f-x', 'Right of centre', () => r2(i.x), shift(v => i.x = v), {off: L}), field('f-z', 'Gap to back wall', () => r2(edges(i).z0), shift(v => i.z += v - edges(i).z0), {off: L}),
       field('f-y', 'Height off floor', () => r2(i.y), shift(v => i.y = v), {min: 0, max: 60, off: L}), field('f-r', 'Turn (°)', () => i.r, live(v => { spin(pose(i), v - i.r); i.r = v; }), {min: -360, max: 360, step: 5, off: L}),
@@ -415,6 +432,11 @@ const refresh = () => { mark(); list(); editor(); roomPanel(); chrome(); hint();
 
 /* ---------- actions ---------- */
 const turn = deg => { const i = cur(); if (!i || i.locked) return; spin(pose(i), deg); mark(); sync(); commit(); };
+const scale = f => { const i = cur(); if (!i || i.locked) return; grow(grown(i), f); mark(); sync(); commit(); };
+const sized = (i, k) => [i, ...mates(i)].filter(j => !j.locked && !TYPES[j.type].fixed && !(k === 'h' && TYPES[j.type].flat));
+const setSize = (i, k, v) => { // the same width, height or depth for everything selected; a whole row stays edge to edge
+  const A = sized(i, k), p = pose(i), a = A[0]; if (!a) return; const old = a[k], joined = k === 'w' && a.g && !(own && also.size) && A.length === row(a).length + 1 && A.every(j => j.g === a.g && Math.abs(j.r - a.r) < .01 && Math.abs(j.w - old) < .005);
+  for (const j of A) { if (joined) { const q = j.r * Math.PI / 180, t = ((j.x - p.x) * Math.cos(q) - (j.z - p.z) * Math.sin(q)) * (v / old - 1); j.x = r4(j.x + t * Math.cos(q)); j.z = r4(j.z - t * Math.sin(q)); } if (k === 'w') j.w = v; else resize(j, k, v); build(j); } };
 const slide = (k, d) => tweak(i => { // x is left and right, y up and down, z back and forward; stops at the walls, floor and ceiling
   const e = [i, ...mates(i).filter(j => !j.locked)].map(edges), lo = {x: -S.room.w / 2, y: 0, z: 0}[k], hi = {x: S.room.w / 2, y: S.room.h, z: S.room.d}[k], back = Math.min(...e.map(a => a[k + 0])) - lo, on = hi - Math.max(...e.map(a => a[k + 1])), v = d < 0 ? Math.min(0, Math.max(d, -back)) : Math.max(0, Math.min(d, on));
   if (Math.abs(v) < .005) toast({x: d < 0 ? 'It’s already at the left wall.' : 'It’s already at the right wall.', y: d < 0 ? 'It’s already on the floor.' : 'It’s already at the ceiling.', z: d < 0 ? 'It’s already against the back wall.' : 'It’s already at the front of the room.'}[k]); else i[k] = r4(i[k] + v); });
@@ -477,7 +499,7 @@ const start = hot => {
   $('povs').append(el('button', {textContent: 'Step closer', onclick: () => walk(.5, 0)}), el('button', {textContent: 'Step back', onclick: () => walk(-.5, 0)}), el('button', {id: 'crowdb', textContent: 'Crowd', onclick: crowdOn}));
   const sl = el('button', {id: 'showl', textContent: 'Show lighting', onclick: () => { show = !show; sl.setAttribute('aria-pressed', show); S.items.forEach(build); buildRoom(); mark(); }}); sl.setAttribute('aria-pressed', false); $('views').append(sl);
   let old = null; try { old = JSON.parse(localStorage.getItem(KEY)); } catch {}
-  try { const d = hot?.d || old?.d; if (d) { S = clean(JSON.parse(d)); saved = (hot?.d ? hot : old).saved ?? null; const o = hot?.d ? hot : old; solo = !o.whole; by = {m: num(o.by?.m, .01, 20, .5), a: num(o.by?.a, 1, 180, 15)}; } } catch { S = portal(); }
+  try { const d = hot?.d || old?.d; if (d) { S = clean(JSON.parse(d)); saved = (hot?.d ? hot : old).saved ?? null; const o = hot?.d ? hot : old; solo = !o.whole; by = {m: num(o.by?.m, .01, 20, .5), a: num(o.by?.a, 1, 180, 15), s: num(o.by?.s, 1, 100, 10)}; } } catch { S = portal(); }
   now = pack();
   try { gl = new T.WebGLRenderer({antialias: true}); } catch { $('hint').textContent = 'This browser can’t draw 3D. Try the page in Chrome, Edge or Safari with graphics acceleration on.'; $('hint').style.display = 'block'; }
   if (gl) {
