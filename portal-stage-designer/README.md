@@ -24,7 +24,8 @@ A 3D planner for the Portal stage. Everything is in metres, and a yellow 1.6 m p
 | See it as the audience | **Audience view**: pick Front row, Middle, Back, a side, or the yellow person. Drag to look, arrow keys to walk, **Crowd** fills the room |
 | Match left and right | **Mirror copy** |
 | Build a block wall | **Row of 4 blocks** adds four 4 × 2.6 m blocks edge to edge. Pick **1**, **2**, **3** or **4** to move and turn one block, or **Whole row** for all of them |
-| Start from the cardboard stage | **New**, then **Cardboard stage**: four 4 × 2.6 m walls of boxes, four projectors, DJ booth and canopy |
+| Start from the cardboard stage | **New**, then **Cardboard stage**: four 4 × 2.6 m walls of boxes on a 0.8 m deck, one projector each. The DJ stands inside the wall, with boxes in front to 1 m and nothing projected behind |
+| Cut an opening for a DJ | Select a cardboard wall and set **Opening width**, how far **right of middle** it sits, and the height it **starts at** |
 | Turn plain blocks into cardboard | Select them, press **Make it cardboard**. **Depth range** sets how far box fronts differ, **Arrangement no.** reshuffles the boxes |
 | See the projection | **Show lighting**, then **Tunnel** or **Test grid**. Box edges, the DJ and the booth cast true shadows |
 | Order the boxes | **Kit list** counts every box by size |
