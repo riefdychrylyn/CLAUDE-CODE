@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Portal stage designer</title>
+<meta name="claude:search" content="A 3D stage planner for an indoor show. Add LED walls, screen towers, decks, truss, a fabric canopy, speakers, lights and projectors, drag them into place and type sizes in metres, with a yellow 1.6 m person for scale. Has front, side, plan and guest-eye views, a kit list, and saves and opens design files. Also a stage layout tool, set designer or venue mock-up.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#151514,#f1f1ee);--soft:light-dark(#5c5c58,#b0b0aa);
+--field:light-dark(#efefec,#2a2a28);--rule:light-dark(#d8d8d4,#3b3b38);--view:light-dark(#d8d8d4,#30302e);
+--mark:#ffe600;--warn:light-dark(#b3261e,#ff9a90)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Hanken Grotesk",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{background:var(--field);border:0;border-radius:6px;min-height:40px;padding:0 12px;cursor:pointer;font-weight:500}
+button:hover:not(:disabled){background:var(--rule)}
+button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true],button[aria-selected=true],.main{background:var(--ink);color:var(--bg)}
+.main:hover:not(:disabled),button[aria-pressed=true]:hover,button[aria-selected=true]:hover{background:var(--soft)}
+:focus-visible{outline:3px solid light-dark(#0a62d0,#8ec2ff);outline-offset:1px}
+input:not([type=color]):not([type=file]){width:100%;min-height:40px;border:1px solid transparent;border-radius:6px;background:var(--field);padding:0 10px;font-size:16px}
+input[type=color]{width:100%;height:40px;padding:3px;border:0;border-radius:6px;background:var(--field)}
+h1,h2,p{margin:0}h2{font-size:16px;font-weight:600}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--rule)}
+h1{font-size:17px;font-weight:600;white-space:nowrap;margin-right:4px}
+#name{flex:1 1 150px;max-width:260px}
+#state{color:var(--soft);font-size:14px;margin-right:auto}
+main{flex:1;min-height:0;display:grid;grid-template-columns:264px minmax(0,1fr) 296px}
+aside{overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:24px}
+section{display:flex;flex-direction:column;gap:10px}
+#view{position:relative;background:var(--view);overflow:hidden}
+#view canvas{display:block;position:absolute;inset:0;cursor:grab}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#labels div{position:absolute;left:0;top:0;white-space:nowrap;font-size:13px;font-weight:600;padding:1px 6px;border-radius:4px;background:#151514;color:#fff}
+#labels .who{background:var(--mark);color:#151514}
+.bar{position:absolute;display:flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:9px;background:var(--bg)}
+#views{left:12px;top:12px;max-width:calc(100% - 24px)}
+#hint{position:absolute;left:12px;bottom:12px;max-width:calc(100% - 24px);padding:6px 10px;border-radius:6px;background:var(--bg);font-size:14px}
+#toast{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);padding:9px 14px;border-radius:6px;background:#151514;color:#fff}
+#toast:empty{display:none}
+#add{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#add button{text-align:left;line-height:1.2;padding:8px 10px;min-height:44px}
+#add .p{grid-column:1/-1;background:var(--mark);color:#151514}
+#list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+#list li{display:flex;gap:3px}
+#list .n{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list .v{flex:none;width:58px;padding:0;font-size:14px}
+#list .off .n{color:var(--soft);text-decoration:line-through}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+label{display:block;font-size:14px;color:var(--soft)}label input{color:var(--ink);margin-top:3px}
+.acts{display:flex;flex-wrap:wrap;gap:6px}
+.note{color:var(--soft);font-size:14px}.bad{color:var(--warn);font-weight:500}
+#scale{width:100%;height:120px;display:block;background:var(--field);border-radius:6px}
+#tabs{display:none;gap:4px;padding:8px 12px;border-top:1px solid var(--rule)}#tabs button{flex:1;padding:0 4px}
+dialog{border:0;border-radius:10px;background:var(--bg);color:var(--ink);width:min(720px,calc(100vw - 32px));max-height:85vh;padding:20px}
+dialog::backdrop{background:#0009}
+dialog .acts{margin-top:16px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;margin-top:12px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--rule);vertical-align:top}th{font-weight:600}
+textarea{width:100%;height:220px;margin-top:12px;font:13px/1.4 ui-monospace,monospace;background:var(--field);color:var(--ink);border:0;border-radius:6px;padding:10px}
+.drop{outline:4px solid var(--mark);outline-offset:-4px}
+@media(max-width:1099px){
+main{grid-template-columns:minmax(0,1fr) 290px;grid-template-rows:auto minmax(0,1fr)}
+#view{grid-column:1;grid-row:1/3}
+#tabs{display:flex;grid-column:2;grid-row:1;border-top:0;border-bottom:1px solid var(--rule)}
+aside{grid-column:2;grid-row:2}
+aside section{display:none}
+body[data-tab=add] .add,body[data-tab=list] .list,body[data-tab=edit] .edit,body[data-tab=room] .room{display:flex}
+body[data-tab=add] #right,body[data-tab=list] #right,body[data-tab=edit] #left,body[data-tab=room] #left{display:none}
+}
+@media(max-width:640px){
+header{padding:8px 12px;gap:6px}h1,#state{display:none}#name{flex:1 1 100%;max-width:none}header button{flex:1 1 auto;padding:0 8px;white-space:nowrap}
+main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto 38%}
+#view{grid-row:1}#tabs{grid-column:1;grid-row:2;border-top:1px solid var(--rule)}aside{grid-column:1;grid-row:3}
+#hint{display:none}.bar button{padding:0 9px}
+}
+</style>
+</head>
+<body data-tab="add">
+<header>
+<h1>Portal stage designer</h1>
+<input id="name" aria-label="Design name" maxlength="80">
+<span id="state" role="status"></span>
+<button id="undo">Undo</button><button id="redo">Redo</button>
+<button id="new">New</button><button id="kit">Kit list</button><button id="pic">Save picture</button>
+<button id="open">Open file</button><button id="save" class="main">Save file</button>
+<input id="file" type="file" accept=".json,.txt,application/json" hidden>
+</header>
+<main>
+<aside id="left">
+<section class="add"><h2>Add to the stage</h2><div id="add"></div></section>
+<section class="list"><h2>In this design</h2><ul id="list"></ul></section>
+</aside>
+<div id="view">
+<div id="labels"></div>
+<div id="views" class="bar" role="group" aria-label="View"></div>
+<p id="hint"></p><div id="toast" role="status"></div>
+</div>
+<div id="tabs" role="tablist"><button role="tab" data-t="add">Add</button><button role="tab" data-t="list">Items</button><button role="tab" data-t="edit">Edit</button><button role="tab" data-t="room">Room</button></div>
+<aside id="right">
+<section class="edit" id="edit"></section>
+<section class="room"><h2>Room</h2><div class="grid" id="roomf"></div><div class="grid two" id="roomg"></div><p class="note" id="space"></p><div id="checks"></div></section>
+</aside>
+</main>
+<dialog id="dlg" aria-labelledby="dt"><h2 id="dt"></h2><div id="db"></div><div class="acts" id="da"></div></dialog>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

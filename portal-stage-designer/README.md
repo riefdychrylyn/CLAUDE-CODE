@@ -1,0 +1,37 @@
+# Portal stage designer
+
+A 3D planner for the Portal stage. Everything is in metres, and a yellow 1.6 m person stands in the room for scale.
+
+## Open it
+
+| Where | How |
+|---|---|
+| On claude.ai | Open the artifact |
+| On your computer, offline | Download this folder and open `index.html` in Chrome, Edge or Safari |
+
+## Use it
+
+| To | Do this |
+|---|---|
+| Add something | Pick it under **Add to the stage** |
+| Move it | Click it, then drag it. Arrow keys nudge, Page Up and Page Down lift |
+| Resize it | Pull a dot, or type the size on the right |
+| Check the scale | The drawing on the right shows the item beside the 1.6 m person |
+| See what a guest sees | **Guest's eyes** looks from the yellow person, 1.5 m up. Move the person to try another spot |
+| Match left and right | **Mirror copy** |
+| Keep a design | **Save file** makes a `.stage.json` file |
+| Load a design | **Open file**, or drop the file on the page |
+
+The page also remembers the last design in the browser. Treat the saved file as the real copy.
+
+## Before you order kit
+
+- The starting room (16 × 20 × 5 m) and stage sizes are placeholders. Put in the real venue sizes first
+- LED cabinet counts assume 0.5 × 0.5 m cabinets
+- It is a layout tool. It does not check weight, rigging, power or fire exits
+
+## Files
+
+- `index.html`: page and styles
+- `app.js`: the app
+- `vendor/`: three.js r147 and its orbit controls (MIT licence)
