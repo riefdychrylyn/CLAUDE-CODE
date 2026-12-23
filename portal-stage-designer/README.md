@@ -17,6 +17,7 @@ A 3D planner for the Portal stage. Everything is in metres, and a yellow 1.6 m p
 | Move it | Click it, then drag it. Arrow keys nudge, Page Up and Page Down lift |
 | Move it in steps | **Left**, **Right**, **Up**, **Down**, **Back** and **Forward**. Set the step under **Each press** |
 | Turn it | Pull the curved arrow (5° steps, hold Shift for any angle), press **Turn left** or **Turn right**, or press R |
+| Move or turn several at once | Shift-click each item, or press **Select several** and click them. Drag any one and they all move. **As one group** turns them round their shared middle, **Each on its spot** turns each in place |
 | Resize it | Pull a dot, or type the size on the right |
 | Check the scale | The drawing on the right shows the item beside the 1.6 m person |
 | See it as the audience | **Audience view**: pick Front row, Middle, Back, a side, or the yellow person. Drag to look, arrow keys to walk, **Crowd** fills the room |
