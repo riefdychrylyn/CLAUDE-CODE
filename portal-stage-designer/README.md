@@ -15,6 +15,8 @@ A 3D planner for the Portal stage. Everything is in metres, and a yellow 1.6 m p
 |---|---|
 | Add something | Pick it under **Add to the stage** |
 | Move it | Click it, then drag it. Arrow keys nudge, Page Up and Page Down lift |
+| Move it back and forth | Pull the straight arrow on the floor, or press **Back** and **Forward** |
+| Turn it | Pull the curved arrow (5° steps, hold Shift for any angle), press **Turn 15°**, or press R. A row turns as one |
 | Resize it | Pull a dot, or type the size on the right |
 | Check the scale | The drawing on the right shows the item beside the 1.6 m person |
 | See what a guest sees | **Guest's eyes** looks from the yellow person, 1.5 m up. Move the person to try another spot |

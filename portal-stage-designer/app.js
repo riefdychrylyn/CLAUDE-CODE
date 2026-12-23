@@ -169,7 +169,10 @@ const BUILD = {
 const half = i => { const a = i.r * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); return [i.w / 2 * c + i.d / 2 * s, i.w / 2 * s + i.d / 2 * c]; };
 const edges = i => { const [a, b] = half(i); return {x0: i.x - a, x1: i.x + a, y0: i.y, y1: i.y + i.h, z0: i.z - b, z1: i.z + b}; };
 const mates = i => i.g ? S.items.filter(j => j !== i && j.g === i.g) : [];
-const carry = (i, x, y, z) => { for (const j of mates(i)) if (!j.locked) { j.x = r2(j.x + i.x - x); j.y = Math.max(0, r2(j.y + i.y - y)); j.z = r2(j.z + i.z - z); place(j); } }; // the rest of a row follows
+const r4 = v => Math.round(v * 1e4) / 1e4; // a turned row keeps tenths of a millimetre so its joints stay closed
+const carry = (i, x, y, z) => { for (const j of mates(i)) if (!j.locked) { j.x = r4(j.x + i.x - x); j.y = Math.max(0, r4(j.y + i.y - y)); j.z = r4(j.z + i.z - z); place(j); } }; // the rest of a row follows
+const pose = i => { const L = [i, ...mates(i).filter(j => !j.locked)]; return {L: L.map(j => ({j, x: j.x, z: j.z, r: j.r})), x: L.reduce((s, j) => s + j.x, 0) / L.length, z: L.reduce((s, j) => s + j.z, 0) / L.length}; };
+const spin = (p, deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), n = Math.sin(a); for (const o of p.L) { const X = o.x - p.x, Z = o.z - p.z; o.j.x = r4(p.x + X * c + Z * n); o.j.z = r4(p.z - X * n + Z * c); o.j.r = r2(((o.r + deg + 180) % 360 + 360) % 360 - 180); place(o.j); } }; // about the vertical, round the middle of the item or row
 const place = i => { const g = meshes.get(i.id); if (g) { g.position.set(i.x, i.y, i.z); g.rotation.y = i.r * Math.PI / 180; } };
 const build = i => {
   let g = meshes.get(i.id); if (g) free(g); else { g = new T.Group(); g.userData.id = i.id; meshes.set(i.id, g); stage.add(g); }
@@ -199,7 +202,7 @@ const buildRoom = () => {
 const VIEWS = [['3d', '3D'], ['front', 'Front'], ['side', 'Side'], ['plan', 'Plan'], ['eye', 'Guest’s eyes']];
 const size = () => {
   const w = box.clientWidth, h = box.clientHeight; if (!w || !h || !gl) return; gl.setSize(w, h); persp.aspect = w / h; persp.updateProjectionMatrix();
-  const R = S.room, [a, b] = view === 'side' ? [R.d, R.h] : view === 'plan' ? [R.w, R.d] : [R.w, R.h], v = Math.max(b / 2 * 1.35, a / 2 * 1.12 / (w / h)); // room for the view buttons
+  const R = S.room, [a, b] = view === 'side' ? [R.d, R.h] : view === 'plan' ? [R.w, R.d] : [R.w, R.h], v = Math.max(b / 2 * h / Math.max(h - 144, h * .4), a / 2 * 1.12 / (w / h)); // room for the view buttons
   Object.assign(ortho, {left: -v * w / h, right: v * w / h, top: v, bottom: -v}); ortho.updateProjectionMatrix(); draw();
 };
 const watcher = () => S.items.find(i => i.type === 'person' && !i.hidden && i.y === 0) || S.items.find(i => i.type === 'person' && !i.hidden);
@@ -214,7 +217,7 @@ const go = v => {
   sun.castShadow = !flat; S.items.forEach(i => i.type === 'canopy' && build(i)); size(); ctl.update(); for (const b of $('views').children) if (b.dataset.v) b.setAttribute('aria-pressed', b.dataset.v === v);
   hint(); mark();
 };
-const hint = () => { $('hint').textContent = view === 'eye' ? 'Seen from the yellow person’s eyes, 1.5 m up. Drag to look around. Move the person to try another spot.' : sel ? (view === '3d' ? 'Drag it to move it. Pull a dot to resize, or the arrow to lift.' : 'Drag it to move it. Pull a dot to resize.') : view === '3d' ? 'Click anything to select it. Drag empty space to turn the view, scroll to zoom.' : 'Click anything to select it. Drag empty space to slide the view, scroll to zoom.'; };
+const hint = () => { $('hint').textContent = view === 'eye' ? 'Seen from the yellow person’s eyes, 1.5 m up. Drag to look around. Move the person to try another spot.' : sel ? (view === '3d' ? 'Drag it to move it. Floor arrow: back and forth. Curved arrow: turn. Top arrow: lift. Dots: resize.' : view === 'plan' ? 'Drag it to move it. Straight arrow: back and forth. Curved arrow: turn. Dots: resize.' : 'Drag it to move it. Pull a dot to resize. To turn it, use 3D or Plan.') : view === '3d' ? 'Click anything to select it. Drag empty space to turn the view, scroll to zoom.' : 'Click anything to select it. Drag empty space to slide the view, scroll to zoom.'; };
 
 /* ---------- selection marks: size lines, handles, labels ---------- */
 let tags = [], grips = [];
@@ -234,7 +237,15 @@ const mark = () => {
     if (!i.locked) {
       const grip = (k, x, y, z, G) => { const o = new T.Mesh(G || new T.SphereGeometry(1, 16, 12), new T.MeshBasicMaterial({color: col, depthTest: false, transparent: true})); o.renderOrder = 10; o.position.copy(local(i, x, y, z)); o.userData.grip = k; gizmo.add(o); grips.push(o); };
       const t = TYPES[i.type]; if (!t.fixed) { if (view !== 'side') grip('w', W, H / 2, 0); if (view !== 'plan' && !t.flat) grip('h', 0, H, 0); if (view !== 'front') grip('d', 0, H / 2, D); }
-      if (view === '3d') grip('y', 0, H, 0, new T.ConeGeometry(1, 2.4, 14).translate(0, 5, 0));
+      if (view === '3d') { grip('y', 0, H, 0, new T.ConeGeometry(1, 2.4, 14).translate(0, 5, 0)); grips[grips.length - 1].userData.off = new T.Vector3(0, 5, 0); }
+      if (view === '3d' || view === 'plan') {
+        // both sit on a ring round the item or row: straight arrow (always along the room) front left, curved arrow front right
+        const p = pose(i), R = Math.min(3, Math.max(...p.L.map(({j}) => Math.hypot(j.x - p.x, j.z - p.z) + Math.hypot(j.w, j.d) / 2)) + .35), q = [], at = a => [p.x + R * Math.sin(a), i.y + .02, p.z + R * Math.cos(a)], turning = act?.k === 'turn', a0 = Math.PI / 4 + (turning ? (i.r - act.was.r) * Math.PI / 180 : 0);
+        for (let k = 0; k < 64; k++) q.push(...at(k * Math.PI / 32), ...at((k + 1) * Math.PI / 32)); const ring = segs(q, col, {depthTest: false, transparent: true, opacity: .55}); ring.renderOrder = 9; gizmo.add(ring);
+        const knob = (k, a, gs, text) => { grip(k, 0, 0, 0, merge(gs)); const g = grips[grips.length - 1]; g.position.set(...at(a)); g.userData.reach = 26; tag(g.position.clone(), text, k); return g; };
+        if (!turning) knob('z', -Math.PI / 4, [new T.ConeGeometry(1.5, 2.8, 14).rotateX(Math.PI / 2).translate(0, 0, 3.4), new T.ConeGeometry(1.5, 2.8, 14).rotateX(-Math.PI / 2).translate(0, 0, -3.4), new T.CylinderGeometry(.5, .5, 4.2, 8).rotateX(Math.PI / 2)], 'Back and forth');
+        knob('turn', a0, [new T.TorusGeometry(2, .5, 8, 24, 4.7).rotateX(Math.PI / 2), new T.ConeGeometry(1.4, 2.4, 12).rotateX(Math.PI / 2).translate(2, 0, .8)], i.r ? `Turn ${r2(i.r)}°` : 'Turn').rotation.y = a0;
+      }
     }
   }
   draw();
@@ -244,7 +255,7 @@ const paint = () => {
   requestAnimationFrame(paint); if (!dirty || !gl) return; dirty = false; const w = box.clientWidth, h = box.clientHeight;
   for (const g of grips) g.scale.setScalar(cam === ortho ? (ortho.top - ortho.bottom) / ortho.zoom / h * 7 : cam.position.distanceTo(g.position) * .0095 * Math.max(.7, 600 / h));
   gl.render(scene, cam);
-  for (const [e, p, c] of tags) { tmp.copy(p).project(cam); const off = tmp.z > 1; e.style.display = off ? 'none' : ''; e.style.transform = `translate(${((tmp.x + 1) / 2 * w).toFixed(1)}px,${((1 - tmp.y) / 2 * h).toFixed(1)}px) translate(-50%,${c ? '-125%' : '-50%'})`; }
+  for (const [e, p, c] of tags) { tmp.copy(p).project(cam); const off = tmp.z > 1; e.style.display = off ? 'none' : ''; e.style.transform = `translate(${((tmp.x + 1) / 2 * w).toFixed(1)}px,${((1 - tmp.y) / 2 * h).toFixed(1)}px) translate(${c === 'z' ? '-100%' : c === 'turn' ? '0' : '-50%'},${c === 'who' ? '-125%' : '-50%'}) translateX(${c === 'z' ? -20 : c === 'turn' ? 22 : 0}px)`; }
 };
 
 /* ---------- moving and resizing with the pointer ---------- */
@@ -262,9 +273,11 @@ const magnet = (i, axes) => { // pull edges flush with a neighbour's, or onto th
 const down = e => {
   if (!ctl || e.button > 0 || !e.isPrimary) { act = null; if (ctl) ctl.enabled = true; return; } cast(e); act = {x: e.clientX, y: e.clientY}; const i = cur();
   if (view === 'eye' || !i || i.locked) return;
-  const near = grips.map(g => { tmp.copy(g.position); if (g.userData.grip === 'y') tmp.y += g.scale.y * 5; tmp.project(cam); const r = gl.domElement.getBoundingClientRect(); return [g, Math.hypot((tmp.x + 1) / 2 * r.width - (e.clientX - r.left), (1 - tmp.y) / 2 * r.height - (e.clientY - r.top))]; }).sort((a, b) => a[1] - b[1])[0];
-  if (near && near[1] < (e.pointerType === 'touch' ? 24 : 13)) {
-    const k = near[0].userData.grip, dir = k === 'h' || k === 'y' ? new T.Vector3(0, 1, 0) : (k === 'w' ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 0, 1)).applyAxisAngle(new T.Vector3(0, 1, 0), i.r * Math.PI / 180), o = near[0].position.clone(), s = along(o, dir);
+  const near = grips.map(g => { tmp.copy(g.position); if (g.userData.off) tmp.addScaledVector(g.userData.off, g.scale.y); tmp.project(cam); const r = gl.domElement.getBoundingClientRect(); return [g, (e.pointerType === 'touch' ? 24 : g.userData.reach || 13) - Math.hypot((tmp.x + 1) / 2 * r.width - (e.clientX - r.left), (1 - tmp.y) / 2 * r.height - (e.clientY - r.top))]; }).sort((a, b) => b[1] - a[1])[0];
+  if (near && near[1] > 0) {
+    const k = near[0].userData.grip;
+    if (k === 'turn') { const p = pose(i), plane = new T.Plane(new T.Vector3(0, 1, 0), -near[0].position.y); if (ray.ray.intersectPlane(plane, tmp)) { act = {...act, k, plane, p, a0: Math.atan2(tmp.x - p.x, tmp.z - p.z), was: {...i}}; ctl.enabled = false; gl.domElement.setPointerCapture(e.pointerId); } return; }
+    const dir = k === 'z' ? new T.Vector3(0, 0, 1) : k === 'h' || k === 'y' ? new T.Vector3(0, 1, 0) : (k === 'w' ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 0, 1)).applyAxisAngle(new T.Vector3(0, 1, 0), i.r * Math.PI / 180), o = near[0].position.clone(), s = along(o, dir);
     if (s !== null) { act = {...act, k, dir, o, s, was: {...i}}; ctl.enabled = false; }
   } else { const q = ray.intersectObject(meshes.get(sel), true)[0], h = q && {p: q.point}; if (h) { // the selected item can be dragged even when something else is in front
     const n = view === 'front' ? new T.Vector3(0, 0, 1) : view === 'side' ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 1, 0); act = {...act, k: 'move', plane: new T.Plane().setFromNormalAndCoplanarPoint(n, h.p), p: h.p.clone(), was: {...i}}; ctl.enabled = false; } }
@@ -273,10 +286,12 @@ const down = e => {
 const move = e => {
   if (!act?.k) { if (gl && e.pointerType === 'mouse' && !e.buttons && cur()) { cast(e); gl.domElement.style.cursor = !cur().locked && ray.intersectObject(meshes.get(sel), true)[0] ? 'move' : 'grab'; } return; }
   if (!act.go && Math.hypot(e.clientX - act.x, e.clientY - act.y) < 4) return; act.go = 1; cast(e); const i = cur(), a = act.was; if (!i) return; const {x, y, z} = i;
-  if (act.k === 'move') { if (!ray.ray.intersectPlane(act.plane, tmp)) return; const q = tmp.clone().sub(act.p), ax = view === 'front' ? ['x', 'y'] : view === 'side' ? ['z', 'y'] : ['x', 'z'];
+  if (act.k === 'turn') { if (!ray.ray.intersectPlane(act.plane, tmp)) return; let g = (Math.atan2(tmp.x - act.p.x, tmp.z - act.p.z) - act.a0) * 180 / Math.PI; if (!e.shiftKey) g = Math.round((a.r + g) / 5) * 5 - a.r; spin(act.p, g); }
+  else if (act.k === 'move') { if (!ray.ray.intersectPlane(act.plane, tmp)) return; const q = tmp.clone().sub(act.p), ax = view === 'front' ? ['x', 'y'] : view === 'side' ? ['z', 'y'] : ['x', 'z'];
     if (q.length() > 200) return; for (const k of ax) { i[k] = r2(snap(a[k] + q[k])); if (k === 'y') i.y = Math.max(0, i.y); } magnet(i, ax); place(i); carry(i, x, y, z); }
   else { const s = along(act.o, act.dir); if (s === null) return; const v = s - act.s;
-    if (act.k === 'y') { i.y = Math.max(0, r2(snap(a.y + v))); magnet(i, ['y']); i.y = Math.max(0, i.y); place(i); carry(i, x, y, z); } else { resize(i, act.k, r2(Math.max(S.snap || .05, snap(a[act.k] + v))), a); build(i); } }
+    if (act.k === 'z') { i.z = r2(snap(a.z + v)); magnet(i, ['z']); place(i); carry(i, x, y, z); }
+    else if (act.k === 'y') { i.y = Math.max(0, r2(snap(a.y + v))); magnet(i, ['y']); i.y = Math.max(0, i.y); place(i); carry(i, x, y, z); } else { resize(i, act.k, r2(Math.max(S.snap || .05, snap(a[act.k] + v))), a); build(i); } }
   mark(); sync();
 };
 const up = () => { if (!act) return; if (ctl) ctl.enabled = true; const a = act; act = null; if (a.go) commit(); };
@@ -328,10 +343,11 @@ const editor = () => {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.id = 'scale'; svg.setAttribute('viewBox', '0 0 264 120'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Selected item beside the 1.6 m person, at the same scale');
   const b = (x, f, o = {}) => el('button', {textContent: x, onclick: f, ...o});
   E.replaceChildren(field('f-name', 'Name', () => i.name, v => { i.name = v || t.label; list(); }, {type: 'text'}), svg, el('p', {className: 'note', id: 'facts'}),
+    el('h2', {textContent: 'Move and turn'}), el('div', {className: 'grid two'}, b('↑ Back 0.5 m', () => slide(-.5), {id: 'b-back', disabled: L}), b('↓ Forward 0.5 m', () => slide(.5), {id: 'b-fwd', disabled: L}), b('↺ Turn 15°', () => turn(15), {id: 'b-ccw', disabled: L}), b('↻ Turn 15°', () => turn(-15), {id: 'b-cw', disabled: L})),
     el('h2', {textContent: 'Size in metres'}), el('div', {className: 'grid'}, dim('w', 'Width'), dim('h', 'Height'), dim('d', 'Depth')),
     el('h2', {textContent: 'Position in metres'}), el('div', {className: 'grid two'},
       field('f-x', 'Right of centre', () => r2(i.x), shift(v => i.x = v), {off: L}), field('f-z', 'Gap to back wall', () => r2(edges(i).z0), shift(v => i.z += v - edges(i).z0), {off: L}),
-      field('f-y', 'Height off floor', () => r2(i.y), shift(v => i.y = v), {min: 0, max: 60, off: L}), field('f-r', 'Turn (°)', () => i.r, live(v => i.r = v), {min: -360, max: 360, step: 5, off: L}),
+      field('f-y', 'Height off floor', () => r2(i.y), shift(v => i.y = v), {min: 0, max: 60, off: L}), field('f-r', 'Turn (°)', () => i.r, live(v => { spin(pose(i), v - i.r); i.r = v; }), {min: -360, max: 360, step: 5, off: L}),
       ...(t.extra || []).map(([k, x, a, z, s]) => field('f-' + k, x, () => i[k], live(v => i[k] = s === 1 && k === 'n' ? Math.round(v) : v), {min: a, max: z, step: s, off: L})),
       ...(i.type === 'person' ? [] : [field('f-color', 'Colour', () => i.color, live(v => i.color = v), {type: 'color', off: L})])),
     el('div', {className: 'acts'}, b('Centre it', () => tweak(i => { const a = [i, ...mates(i)].map(edges); i.x = r2(i.x - (Math.min(...a.map(e => e.x0)) + Math.max(...a.map(e => e.x1))) / 2); }), {disabled: L}), b('Rest on what’s below', () => tweak(rest), {disabled: L}), b('Copy', copy), b('Mirror copy', mirror), b(L ? 'Unlock' : 'Lock', () => { i.locked = !L; mark(); editor(); commit(); }), ...(mates(i).length ? [b('Split the row', () => { const g = i.g; for (const j of S.items) if (j.g === g) delete j.g; editor(); commit(); })] : []), b('Delete', del, {disabled: L})));
@@ -347,6 +363,10 @@ const roomPanel = () => {
 const refresh = () => { mark(); list(); editor(); roomPanel(); chrome(); hint(); };
 
 /* ---------- actions ---------- */
+const turn = deg => { const i = cur(); if (!i || i.locked) return; spin(pose(i), deg); mark(); sync(); commit(); };
+const slide = d => tweak(i => { // back is towards the back wall; stops at the walls
+  const e = [i, ...mates(i)].map(edges), back = Math.min(...e.map(a => a.z0)), front = S.room.d - Math.max(...e.map(a => a.z1)), v = d < 0 ? Math.min(0, Math.max(d, -back)) : Math.max(0, Math.min(d, front));
+  if (Math.abs(v) < .005) toast(d < 0 ? 'It’s already against the back wall.' : 'It’s already at the front of the room.'); else i.z = r4(i.z + v); });
 const tweak = f => { const i = cur(); if (!i || i.locked) return; const {x, y, z} = i; f(i); carry(i, x, y, z); build(i); mark(); sync(); commit(); };
 const rest = i => { const a = edges(i); let y = 0; for (const j of S.items) if (j !== i && !(i.g && j.g === i.g) && !j.hidden && !['person', 'crowd', 'canopy', 'light', 'projector'].includes(j.type)) { const b = edges(j), e = .01; if (a.x0 < b.x1 - e && a.x1 > b.x0 + e && a.z0 < b.z1 - e && a.z1 > b.z0 + e && b.y1 <= i.y + i.h / 2 + e) y = Math.max(y, b.y1); } i.y = r2(y); };
 const insert = i => { S.items.push(i); build(i); choose(i.id); commit(); };
@@ -385,7 +405,7 @@ const save = async () => {
 const read = async f => { if (!f) return; if (f.size > 5e6) return toast('That file is too big to be a stage design.'); try { const s = clean(JSON.parse(await f.text())), note = `Opened ${f.name}. Undo brings back the last design.`; swap(s, note); saved = now; store(); chrome(); } catch { toast(`${f.name} isn’t a stage design file, so nothing changed.`); } };
 const picture = async () => {
   const s = sel; sel = null; mark(); const w = box.clientWidth, h = box.clientHeight; dirty = true; gl.setPixelRatio(Math.max(2, devicePixelRatio)); gl.render(scene, cam); const c = el('canvas', {width: gl.domElement.width, height: gl.domElement.height}), x = c.getContext('2d'), k = c.width / w; x.drawImage(gl.domElement, 0, 0); x.scale(k, k);
-  x.font = '600 13px "Hanken Grotesk",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; for (const [, p] of tags) { tmp.copy(p).project(cam); if (tmp.z > 1) continue; const X = (tmp.x + 1) / 2 * w, Y = (1 - tmp.y) / 2 * h - 16; x.fillStyle = '#ffe600'; x.fillRect(X - 23, Y - 10, 46, 20); x.fillStyle = '#151514'; x.fillText('1.6 m', X, Y + 1); }
+  x.font = '600 13px "Hanken Grotesk",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; for (const [, p, c] of tags) { if (c !== 'who') continue; tmp.copy(p).project(cam); if (tmp.z > 1) continue; const X = (tmp.x + 1) / 2 * w, Y = (1 - tmp.y) / 2 * h - 16; x.fillStyle = '#ffe600'; x.fillRect(X - 23, Y - 10, 46, 20); x.fillStyle = '#151514'; x.fillText('1.6 m', X, Y + 1); }
   gl.setPixelRatio(Math.min(2, devicePixelRatio)); sel = s; mark(); const r = await give(slug() + '-' + view + '.png', await new Promise(r => c.toBlob(r, 'image/png'))); toast(r === 'ok' ? 'Picture of this view saved.' : 'The picture wasn’t saved.');
 };
 const kit = () => {
@@ -422,6 +442,7 @@ const start = hot => {
     if (c && k === 's') { e.preventDefault(); return save(); } if (c && k === 'o') { e.preventDefault(); return $('file').click(); } if (typing) return;
     if (c && k === 'z') { e.preventDefault(); return e.shiftKey ? step(future, past) : step(past, future); } if (c && k === 'y') { e.preventDefault(); return step(future, past); } if (c && k === 'd') { e.preventDefault(); return copy(); } if (c) return;
     if (k === 'escape') return choose(null); if (k === 'delete' || k === 'backspace') { e.preventDefault(); return del(); }
+    if (k === 'r') return turn(e.shiftKey ? -15 : 15);
     const s = S.snap || .05, v = {arrowleft: ['x', -s], arrowright: ['x', s], arrowup: view === 'front' || view === 'side' ? ['y', s] : ['z', -s], arrowdown: view === 'front' || view === 'side' ? ['y', -s] : ['z', s], pageup: ['y', s], pagedown: ['y', -s]}[k];
     if (v && sel) { e.preventDefault(); if (view === 'side' && v[0] === 'x') v[0] = 'z', v[1] *= -1; tweak(i => { i[v[0]] = r2(i[v[0]] + v[1]); i.y = Math.max(0, i.y); }); }
   });
