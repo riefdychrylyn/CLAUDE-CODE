@@ -70,7 +70,7 @@ const clean = s => {
 };
 const pack = () => JSON.stringify({app: KEY, version: 1, units: 'metres', ...S, items: S.items.map(({id, ...i}) => i)}, null, 1);
 
-let S = portal(), sel = null, view = '3d', show = false, past = [], future = [], now = '', saved = null;
+let S = portal(), sel = null, view = '3d', show = false, past = [], future = [], now = '', saved = null, solo = false; // solo: a block in a row is moved on its own
 const cur = () => S.items.find(i => i.id === sel);
 
 /* ---------- 3D set-up ---------- */
@@ -115,9 +115,9 @@ const aim = i => { const a = i.tilt * Math.PI / 180; return new T.Vector3(0, -Ma
 const BUILD = {
   person(g, i) { const o = new T.Mesh(HUMAN, mat(i.color, {emissive: i.color, emissiveIntensity: show ? .6 : .25})); o.castShadow = true; g.add(o); },
   crowd(g, i) {
-    const nx = Math.max(1, Math.round(Math.sqrt(i.n * i.w / i.d))), nz = Math.ceil(i.n / nx), o = new T.InstancedMesh(HUMAN, mat(i.color), i.n), M = new T.Matrix4(), rnd = k => { const s = Math.sin(k * 127.1) * 43758.5; return s - Math.floor(s) - .5; };
-    for (let k = 0; k < i.n; k++) { const cx = i.w / nx, cz = i.d / nz; M.makeRotationY(Math.PI + rnd(k + .3)); M.setPosition(-i.w / 2 + cx * (k % nx + .5 + rnd(k) * .5), 0, -i.d / 2 + cz * (Math.floor(k / nx) + .5 + rnd(k + 999) * .5)); o.setMatrixAt(k, M); }
-    o.castShadow = true; g.add(o);
+    const nx = Math.max(1, Math.round(Math.sqrt(i.n * i.w / i.d))), nz = Math.ceil(i.n / nx), o = new T.InstancedMesh(HUMAN, mat(i.color), i.n), M = new T.Matrix4(), at = [], rnd = k => { const s = Math.sin(k * 127.1) * 43758.5; return s - Math.floor(s) - .5; };
+    for (let k = 0; k < i.n; k++) { const cx = i.w / nx, cz = i.d / nz; M.makeRotationY(Math.PI + rnd(k + .3)); M.setPosition(-i.w / 2 + cx * (k % nx + .5 + rnd(k) * .5), 0, -i.d / 2 + cz * (Math.floor(k / nx) + .5 + rnd(k + 999) * .5)); o.setMatrixAt(k, M); at.push(M.clone()); }
+    o.userData.at = at; o.castShadow = true; g.add(o);
   },
   led(g, i) { cube(g, i.w, i.h, i.d, 0, 0, 0, [0, 1, 2, 3, 4, 5].map(k => k === 4 ? screenMat(i.color) : mat('#222221'))); cabinets(g, i.w, i.h, 0, 0, i.d / 2 + .004); },
   tower(g, i) { for (const l of levels(i)) { cube(g, l.w, l.h, i.d, 0, l.y, 0, [0, 1, 2, 3, 4, 5].map(k => k === 4 ? screenMat(i.color) : mat('#222221'))); cabinets(g, l.w, l.h, 0, l.y, i.d / 2 + .004); } },
@@ -168,7 +168,7 @@ const BUILD = {
 };
 const half = i => { const a = i.r * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); return [i.w / 2 * c + i.d / 2 * s, i.w / 2 * s + i.d / 2 * c]; };
 const edges = i => { const [a, b] = half(i); return {x0: i.x - a, x1: i.x + a, y0: i.y, y1: i.y + i.h, z0: i.z - b, z1: i.z + b}; };
-const mates = i => i.g ? S.items.filter(j => j !== i && j.g === i.g) : [];
+const row = i => i.g ? S.items.filter(j => j !== i && j.g === i.g) : [], mates = i => solo ? [] : row(i), tied = (i, j) => !solo && i.g && j.g === i.g;
 const r4 = v => Math.round(v * 1e4) / 1e4; // a turned row keeps tenths of a millimetre so its joints stay closed
 const carry = (i, x, y, z) => { for (const j of mates(i)) if (!j.locked) { j.x = r4(j.x + i.x - x); j.y = Math.max(0, r4(j.y + i.y - y)); j.z = r4(j.z + i.z - z); place(j); } }; // the rest of a row follows
 const pose = i => { const L = [i, ...mates(i).filter(j => !j.locked)]; return {L: L.map(j => ({j, x: j.x, z: j.z, r: j.r})), x: L.reduce((s, j) => s + j.x, 0) / L.length, z: L.reduce((s, j) => s + j.z, 0) / L.length}; };
@@ -177,7 +177,7 @@ const place = i => { const g = meshes.get(i.id); if (g) { g.position.set(i.x, i.
 const build = i => {
   let g = meshes.get(i.id); if (g) free(g); else { g = new T.Group(); g.userData.id = i.id; meshes.set(i.id, g); stage.add(g); }
   if (!i.hidden) (BUILD[i.type] || BUILD.any)(g, i);
-  place(i); draw();
+  place(i); if (i.type === 'crowd' && view === 'eye') elbow(); draw();
 };
 
 /* ---------- room ---------- */
@@ -199,36 +199,60 @@ const buildRoom = () => {
 };
 
 /* ---------- views ---------- */
-const VIEWS = [['3d', '3D'], ['front', 'Front'], ['side', 'Side'], ['plan', 'Plan'], ['eye', 'Guest’s eyes']];
+const VIEWS = [['3d', '3D'], ['front', 'Front'], ['side', 'Side'], ['plan', 'Plan'], ['eye', 'Audience view']];
 const size = () => {
   const w = box.clientWidth, h = box.clientHeight; if (!w || !h || !gl) return; gl.setSize(w, h); persp.aspect = w / h; persp.updateProjectionMatrix();
   const R = S.room, [a, b] = view === 'side' ? [R.d, R.h] : view === 'plan' ? [R.w, R.d] : [R.w, R.h], v = Math.max(b / 2 * h / Math.max(h - 144, h * .4), a / 2 * 1.12 / (w / h)); // room for the view buttons
   Object.assign(ortho, {left: -v * w / h, right: v * w / h, top: v, bottom: -v}); ortho.updateProjectionMatrix(); draw();
 };
 const watcher = () => S.items.find(i => i.type === 'person' && !i.hidden && i.y === 0) || S.items.find(i => i.type === 'person' && !i.hidden);
+// audience view: where the viewer stands. Every spot is a 1.6 m guest's eyes, 1.5 m up
+const SPOTS = [['front', 'Front row'], ['mid', 'Middle'], ['back', 'Back'], ['left', 'Left side'], ['right', 'Right side'], ['me', 'Yellow person']];
+let eye = {spot: 'mid', x: 0, y: 0, z: 0};
+const lip = () => Math.max(0, ...S.items.filter(i => !i.hidden && i.y < 1.5 && ['led', 'tower', 'deck', 'stairs', 'booth', 'speaker', 'screen', 'block'].includes(i.type)).map(i => edges(i).z1).filter(z => z < S.room.d * .6)); // front edge of the stage
+const stand = k => {
+  const {w, d} = S.room, f = Math.min(lip() + 1.2, d - 1), b = d - 1, c = (f + b) / 2, side = Math.max(0, w / 2 - 1), q = k === 'me' && watcher();
+  eye = {spot: q || k !== 'me' ? k : 'mid', ...(q ? {x: q.x, y: q.y, z: q.z} : {x: k === 'left' ? -side : k === 'right' ? side : 0, y: 0, z: k === 'front' ? f : k === 'back' ? b : c})};
+  const t = new T.Vector3(0, Math.min(S.room.h * .4, 1.9), Math.min(1.5, eye.z / 3)), e = new T.Vector3(eye.x, eye.y + EYES, eye.z); if (eye.y) t.set(0, 1.2, d); // someone up on the stage looks out at the room
+  cam.position.copy(e); ctl.target.copy(e).addScaledVector(t.sub(e).normalize(), .02);
+};
+const walk = (fwd, side) => { // steps follow the way you are looking and stop at the walls
+  const f = ctl.target.clone().sub(cam.position).setY(0).normalize(), {w, d} = S.room, x = clamp(eye.x + f.x * fwd - f.z * side, -w / 2 + .3, w / 2 - .3), z = clamp(eye.z + f.z * fwd + f.x * side, .3, d - .3), v = new T.Vector3(x - eye.x, 0, z - eye.z);
+  eye = {...eye, x, z, spot: ''}; cam.position.add(v); ctl.target.add(v); ctl.update(); pov();
+};
+const elbow = () => { // guests standing where you stand step out of the way
+  for (const g of meshes.values()) for (const o of g.children) if (o.userData.at) { const Z = new T.Matrix4().makeScale(0, 0, 0), c = new T.Vector3(); g.updateMatrixWorld(); o.userData.at.forEach((M, k) => { c.setFromMatrixPosition(M).applyMatrix4(g.matrixWorld); o.setMatrixAt(k, view === 'eye' && Math.hypot(c.x - eye.x, c.z - eye.z) < .85 ? Z : M); }); o.instanceMatrix.needsUpdate = true; }
+};
+const pov = () => {
+  $('povs').hidden = view !== 'eye'; const on = S.items.some(i => i.type === 'crowd' && !i.hidden);
+  for (const b of $('povs').children) { if (b.dataset.s) b.setAttribute('aria-pressed', b.dataset.s === eye.spot); if (b.id === 'crowdb') b.setAttribute('aria-pressed', on); }
+  elbow(); hint(); mark();
+};
+const crowdOn = () => { const L = S.items.filter(i => i.type === 'crowd'), on = L.some(i => !i.hidden); if (!L.length) { const f = lip() + 1.5, D = Math.max(2, S.room.d - f - 1); const i = make('crowd', {w: Math.max(2, S.room.w - 3), d: r2(D), z: r2(f + D / 2), n: clamp(S.guests || 200, 1, 1000)}); S.items.push(i); build(i); } else for (const i of L) { i.hidden = on; build(i); } list(); commit(); pov(); };
 const go = v => {
   view = v; const {w, d, h} = S.room, flat = v === 'front' || v === 'side' || v === 'plan'; cam = flat ? ortho : persp; persp.fov = v === 'eye' ? 65 : 45; ctl.object = cam;
   const c = new T.Vector3(0, h / 2, d / 2); ctl.enableZoom = v !== 'eye'; ctl.enablePan = v !== 'eye'; ctl.enableRotate = !flat;
   ctl.mouseButtons.LEFT = flat ? T.MOUSE.PAN : T.MOUSE.ROTATE; ctl.touches.ONE = flat ? T.TOUCH.PAN : T.TOUCH.ROTATE; ctl.maxPolarAngle = v === '3d' ? Math.PI * .54 : Math.PI; ctl.rotateSpeed = v === 'eye' ? -.4 : 1;
   ortho.zoom = 1;
-  if (v === 'eye') { const p = watcher() || {x: 0, y: 0, z: d * .6}, t = new T.Vector3(0, Math.min(h * .45, 2), 0), e = new T.Vector3(p.x, p.y + EYES, p.z); if (p.y) t.set(0, 1.2, d); cam.position.copy(e); ctl.target.copy(e).addScaledVector(t.sub(e).normalize(), .02); }
+  if (v === 'eye') stand(eye.spot || 'mid');
   else { ctl.target.copy(c); cam.position.copy(c); if (v === 'front') cam.position.z += 100; if (v === 'side') cam.position.x += 100; if (v === 'plan') cam.position.y += 100;
     if (v === '3d') { const k = Math.max(1, 1.15 / (box.clientWidth / box.clientHeight || 1)); ctl.target.set(0, h * .4, d * .17); cam.position.set(w * .42 * k, h * 1.12 * k, d * .17 + Math.max(w, d * .7) * .86 * k); } }
   sun.castShadow = !flat; S.items.forEach(i => i.type === 'canopy' && build(i)); size(); ctl.update(); for (const b of $('views').children) if (b.dataset.v) b.setAttribute('aria-pressed', b.dataset.v === v);
-  hint(); mark();
+  pov();
 };
-const hint = () => { $('hint').textContent = view === 'eye' ? 'Seen from the yellow person’s eyes, 1.5 m up. Drag to look around. Move the person to try another spot.' : sel ? (view === '3d' ? 'Drag it to move it. Floor arrow: back and forth. Curved arrow: turn. Top arrow: lift. Dots: resize.' : view === 'plan' ? 'Drag it to move it. Straight arrow: back and forth. Curved arrow: turn. Dots: resize.' : 'Drag it to move it. Pull a dot to resize. To turn it, use 3D or Plan.') : view === '3d' ? 'Click anything to select it. Drag empty space to turn the view, scroll to zoom.' : 'Click anything to select it. Drag empty space to slide the view, scroll to zoom.'; };
+const hint = () => { $('hint').textContent = view === 'eye' ? `What a 1.6 m guest sees${eye.y ? ' from up on the stage' : `, ${Math.max(0, eye.z - lip()).toFixed(1)} m from the stage`}. Drag to look around, arrow keys to walk.` : sel ? (view === '3d' ? 'Drag it to move it. Floor arrow: back and forth. Curved arrow: turn. Top arrow: lift. Dots: resize.' : view === 'plan' ? 'Drag it to move it. Straight arrow: back and forth. Curved arrow: turn. Dots: resize.' : 'Drag it to move it. Pull a dot to resize. To turn it, use 3D or Plan.') : view === '3d' ? 'Click anything to select it. Drag empty space to turn the view, scroll to zoom.' : 'Click anything to select it. Drag empty space to slide the view, scroll to zoom.'; };
 
 /* ---------- selection marks: size lines, handles, labels ---------- */
 let tags = [], grips = [];
 const local = (i, x, y, z) => new T.Vector3(x, y, z).applyAxisAngle(new T.Vector3(0, 1, 0), i.r * Math.PI / 180).add(new T.Vector3(i.x, i.y, i.z));
 const mark = () => {
   free(gizmo); $('labels').textContent = ''; tags = []; grips = []; const tag = (p, text, c = '') => { const e = el('div', {textContent: text, className: c}); $('labels').append(e); tags.push([e, p, c]); };
-  for (const i of S.items) if (i.type === 'person' && !i.hidden && !(view === 'eye' && i === watcher())) tag(new T.Vector3(i.x, i.y + PERSON, i.z), '1.6 m', 'who');
-  for (const [id, g] of meshes) g.visible = !(view === 'eye' && watcher()?.id === id);
+  for (const i of S.items) if (i.type === 'person' && !i.hidden && !(view === 'eye' && eye.spot === 'me' && i === watcher())) tag(new T.Vector3(i.x, i.y + PERSON, i.z), '1.6 m', 'who');
+  for (const [id, g] of meshes) g.visible = !(view === 'eye' && eye.spot === 'me' && watcher()?.id === id);
   const i = cur(); if (i && !i.hidden && view !== 'eye') {
     const col = show ? 0xffffff : 0x0a62d0, W = i.w / 2, H = i.h, D = i.d / 2, o = .18, line = (a, b, c) => { const s = segs([...a.toArray(), ...b.toArray()], c || col, {depthTest: false, transparent: true}); s.renderOrder = 9; gizmo.add(s); };
     const b = segs([], col); b.geometry.dispose(); b.geometry = new T.EdgesGeometry(new T.BoxGeometry(i.w, i.h, i.d)); b.position.copy(local(i, 0, H / 2, 0)); b.rotation.y = i.r * Math.PI / 180; gizmo.add(b);
+    for (const j of mates(i)) if (!j.hidden) { const e = noPick(new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(j.w, j.h, j.d)), new T.LineBasicMaterial({color: col}))); e.position.set(j.x, j.y + j.h / 2, j.z); e.rotation.y = j.r * Math.PI / 180; gizmo.add(e); } // everything that will move is outlined
     if (i.type !== 'person') {
       line(local(i, -W, 0, D + o), local(i, W, 0, D + o)); if (view !== 'side') tag(local(i, 0, 0, D + o), m(i.w));
       line(local(i, W + o, 0, D), local(i, W + o, H, D)); if (view !== 'plan') tag(local(i, W + o, H / 2, D), m(i.h));
@@ -268,7 +292,7 @@ const along = (o, dir) => { // distance along an axis nearest to the pointer ray
 const magnet = (i, axes) => { // pull edges flush with a neighbour's, or onto the centre line
   if (!S.snap) return; const reach = Math.max(.08, S.snap * .8), a = edges(i);
   for (const k of axes) { let best = reach, by = 0; const t = v => { if (Math.abs(v) < best) { best = Math.abs(v); by = v; } }; if (k === 'x') t(-i.x); if (k !== 'x') t(-a[k + 0]);
-    for (const j of S.items) if (j !== i && !(i.g && j.g === i.g) && !j.hidden && j.type !== 'crowd' && j.type !== 'person') { const b = edges(j); for (const p of [0, 1]) for (const q of [0, 1]) t(b[k + q] - a[k + p]); }
+    for (const j of S.items) if (j !== i && !tied(i, j) && !j.hidden && j.type !== 'crowd' && j.type !== 'person') { const b = edges(j); for (const p of [0, 1]) for (const q of [0, 1]) t(b[k + q] - a[k + p]); }
     i[k] = best < reach ? i[k] + by : i[k]; } };
 const down = e => {
   if (!ctl || e.button > 0 || !e.isPrimary) { act = null; if (ctl) ctl.enabled = true; return; } cast(e); act = {x: e.clientX, y: e.clientY}; const i = cur();
@@ -300,7 +324,7 @@ const click = e => { if (!gl || view === 'eye') return; cast(e); const h = pick(
 const resize = (i, k, v, from = i) => { const old = from[k], b = (v - old) / 2, q = i.r * Math.PI / 180; i[k] = v; if (k === 'w') { i.x = from.x + b * Math.cos(q); i.z = from.z - b * Math.sin(q); } if (k === 'd') { i.x = from.x + b * Math.sin(q); i.z = from.z + b * Math.cos(q); } };
 
 /* ---------- history ---------- */
-const store = () => { try { localStorage.setItem(KEY, JSON.stringify({d: now, saved})); } catch {} };
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify({d: now, saved, solo})); } catch {} };
 const commit = () => { const j = pack(); if (j !== now) { past.push(now); if (past.length > 120) past.shift(); future = []; now = j; } store(); chrome(); };
 const load = (j, keep) => { const at = keep ? S.items.findIndex(i => i.id === sel) : -1; S = clean(JSON.parse(j)); for (const g of meshes.values()) { free(g); stage.remove(g); } meshes.clear(); sel = S.items[at]?.id || null; S.items.forEach(build); buildRoom(); };
 const step = (a, b) => { if (!a.length) return; b.push(now); now = a.pop(); const room = JSON.stringify(S.room); load(now, true); if (JSON.stringify(S.room) !== room) go(view); refresh(); store(); };
@@ -330,7 +354,7 @@ const sync = () => { document.querySelectorAll('#edit input').forEach(n => n.syn
 const facts = () => {
   const i = cur(), p = $('facts'); if (!i || !p) return; const top = i.y + i.h, out = [`Top edge ${m(top)} off the floor, ${(top / PERSON).toFixed(1)} times the 1.6 m person.`];
   if (SCREENS[i.type]) { const c = cabs(i); out.push(`About ${c.n} half-metre LED cabinets, ${c.px} × ${c.py} pixels${i.type === 'tower' ? ' across its full outline' : ''}.`); } if (i.type === 'projector') { const W = i.dist / i.ratio; out.push(`Throws an image ${m(W)} wide and ${m(W * 9 / 16)} high (16:9).`); } if (i.type === 'crowd') out.push(`${(i.w * i.d / i.n).toFixed(1)} m² each in this area.`); if (i.type === 'person') out.push('Height is fixed at 1.60 m, so it always stays a true reference.');
-  const k0 = mates(i).length; if (k0) out.push(`Part of a row: it moves together with ${k0} other${k0 > 1 ? 's' : ''}.`);
+  const k0 = row(i).length; if (k0) out.push(solo ? `One of ${k0 + 1} in a row. Moving and turning affects this one only.` : `One of ${k0 + 1} in a row. Moving and turning affects the whole row.`);
   p.textContent = out.join(' ');
   // the selected item beside the person, at one scale
   const W = 264, H = 120, w = half(i)[0] * 2, k = Math.min((H - 14) / Math.max(i.h, PERSON), (W - 24) / (w + .9)), x0 = (W - (w + .9) * k) / 2, y = H - 6, px = x0 + .25 * k, bx = x0 + .9 * k, P = 'var(--ink)';
@@ -343,18 +367,18 @@ const editor = () => {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.id = 'scale'; svg.setAttribute('viewBox', '0 0 264 120'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Selected item beside the 1.6 m person, at the same scale');
   const b = (x, f, o = {}) => el('button', {textContent: x, onclick: f, ...o});
   E.replaceChildren(field('f-name', 'Name', () => i.name, v => { i.name = v || t.label; list(); }, {type: 'text'}), svg, el('p', {className: 'note', id: 'facts'}),
-    el('h2', {textContent: 'Move and turn'}), el('div', {className: 'grid two'}, b('↑ Back 0.5 m', () => slide(-.5), {id: 'b-back', disabled: L}), b('↓ Forward 0.5 m', () => slide(.5), {id: 'b-fwd', disabled: L}), b('↺ Turn 15°', () => turn(15), {id: 'b-ccw', disabled: L}), b('↻ Turn 15°', () => turn(-15), {id: 'b-cw', disabled: L})),
+    el('h2', {textContent: 'Move and turn'}), ...(row(i).length ? [el('div', {className: 'grid two'}, ...[['Whole row', false], ['This block only', true]].map(([x, v]) => { const n = b(x, () => { solo = v; mark(); editor(); store(); }, {id: v ? 'b-one' : 'b-row'}); n.setAttribute('aria-pressed', solo === v); return n; }))] : []), el('div', {className: 'grid two'}, b('↑ Back 0.5 m', () => slide(-.5), {id: 'b-back', disabled: L}), b('↓ Forward 0.5 m', () => slide(.5), {id: 'b-fwd', disabled: L}), b('↺ Turn 15°', () => turn(15), {id: 'b-ccw', disabled: L}), b('↻ Turn 15°', () => turn(-15), {id: 'b-cw', disabled: L})),
     el('h2', {textContent: 'Size in metres'}), el('div', {className: 'grid'}, dim('w', 'Width'), dim('h', 'Height'), dim('d', 'Depth')),
     el('h2', {textContent: 'Position in metres'}), el('div', {className: 'grid two'},
       field('f-x', 'Right of centre', () => r2(i.x), shift(v => i.x = v), {off: L}), field('f-z', 'Gap to back wall', () => r2(edges(i).z0), shift(v => i.z += v - edges(i).z0), {off: L}),
       field('f-y', 'Height off floor', () => r2(i.y), shift(v => i.y = v), {min: 0, max: 60, off: L}), field('f-r', 'Turn (°)', () => i.r, live(v => { spin(pose(i), v - i.r); i.r = v; }), {min: -360, max: 360, step: 5, off: L}),
       ...(t.extra || []).map(([k, x, a, z, s]) => field('f-' + k, x, () => i[k], live(v => i[k] = s === 1 && k === 'n' ? Math.round(v) : v), {min: a, max: z, step: s, off: L})),
       ...(i.type === 'person' ? [] : [field('f-color', 'Colour', () => i.color, live(v => i.color = v), {type: 'color', off: L})])),
-    el('div', {className: 'acts'}, b('Centre it', () => tweak(i => { const a = [i, ...mates(i)].map(edges); i.x = r2(i.x - (Math.min(...a.map(e => e.x0)) + Math.max(...a.map(e => e.x1))) / 2); }), {disabled: L}), b('Rest on what’s below', () => tweak(rest), {disabled: L}), b('Copy', copy), b('Mirror copy', mirror), b(L ? 'Unlock' : 'Lock', () => { i.locked = !L; mark(); editor(); commit(); }), ...(mates(i).length ? [b('Split the row', () => { const g = i.g; for (const j of S.items) if (j.g === g) delete j.g; editor(); commit(); })] : []), b('Delete', del, {disabled: L})));
+    el('div', {className: 'acts'}, b('Centre it', () => tweak(i => { const a = [i, ...mates(i)].map(edges); i.x = r2(i.x - (Math.min(...a.map(e => e.x0)) + Math.max(...a.map(e => e.x1))) / 2); }), {disabled: L}), b('Rest on what’s below', () => tweak(rest), {disabled: L}), b('Copy', copy), b('Mirror copy', mirror), b(L ? 'Unlock' : 'Lock', () => { i.locked = !L; mark(); editor(); commit(); }), ...(row(i).length ? [b('Split the row', () => { const g = i.g; for (const j of S.items) if (j.g === g) delete j.g; editor(); commit(); })] : []), b('Delete', del, {disabled: L})));
   facts();
 };
 const list = () => $('list').replaceChildren(...S.items.map(i => { const n = el('button', {className: 'n', textContent: i.name, title: i.name, onclick: () => choose(i.id)}); n.dataset.id = i.id; n.setAttribute('aria-pressed', i.id === sel);
-  const v = el('button', {className: 'v', textContent: i.hidden ? 'Show' : 'Hide', onclick: () => { i.hidden = !i.hidden; build(i); mark(); list(); commit(); }}); v.setAttribute('aria-label', v.textContent + ' ' + i.name); return el('li', {className: i.hidden ? 'off' : ''}, n, v); }));
+  const v = el('button', {className: 'v', textContent: i.hidden ? 'Show' : 'Hide', onclick: () => { i.hidden = !i.hidden; build(i); pov(); list(); commit(); }}); v.setAttribute('aria-label', v.textContent + ' ' + i.name); return el('li', {className: i.hidden ? 'off' : ''}, n, v); }));
 const roomPanel = () => {
   const R = k => v => { S.room[k] = v; buildRoom(); size(); };
   $('roomf').replaceChildren(field('r-w', 'Width (m)', () => S.room.w, R('w'), {min: 2, max: 200, step: .5}), field('r-d', 'Depth (m)', () => S.room.d, R('d'), {min: 2, max: 200, step: .5}), field('r-h', 'Ceiling (m)', () => S.room.h, R('h'), {min: 2, max: 60}));
@@ -368,7 +392,7 @@ const slide = d => tweak(i => { // back is towards the back wall; stops at the w
   const e = [i, ...mates(i)].map(edges), back = Math.min(...e.map(a => a.z0)), front = S.room.d - Math.max(...e.map(a => a.z1)), v = d < 0 ? Math.min(0, Math.max(d, -back)) : Math.max(0, Math.min(d, front));
   if (Math.abs(v) < .005) toast(d < 0 ? 'It’s already against the back wall.' : 'It’s already at the front of the room.'); else i.z = r4(i.z + v); });
 const tweak = f => { const i = cur(); if (!i || i.locked) return; const {x, y, z} = i; f(i); carry(i, x, y, z); build(i); mark(); sync(); commit(); };
-const rest = i => { const a = edges(i); let y = 0; for (const j of S.items) if (j !== i && !(i.g && j.g === i.g) && !j.hidden && !['person', 'crowd', 'canopy', 'light', 'projector'].includes(j.type)) { const b = edges(j), e = .01; if (a.x0 < b.x1 - e && a.x1 > b.x0 + e && a.z0 < b.z1 - e && a.z1 > b.z0 + e && b.y1 <= i.y + i.h / 2 + e) y = Math.max(y, b.y1); } i.y = r2(y); };
+const rest = i => { const a = edges(i); let y = 0; for (const j of S.items) if (j !== i && !tied(i, j) && !j.hidden && !['person', 'crowd', 'canopy', 'light', 'projector'].includes(j.type)) { const b = edges(j), e = .01; if (a.x0 < b.x1 - e && a.x1 > b.x0 + e && a.z0 < b.z1 - e && a.z1 > b.z0 + e && b.y1 <= i.y + i.h / 2 + e) y = Math.max(y, b.y1); } i.y = r2(y); };
 const insert = i => { S.items.push(i); build(i); choose(i.id); commit(); };
 const copy = () => { const i = cur(); if (i) insert({...i, g: undefined, id: 'i' + seq++, x: r2(i.x + (i.x + i.w * 1.5 > S.room.w / 2 ? -1 : 1) * Math.max(.5, Math.min(i.w, S.room.w / 4))), locked: false}); };
 const mirror = () => { const i = cur(); if (!i) return; if (Math.abs(i.x) < .01) return toast('It sits on the centre line, so a mirror copy would land on top of it.'); const n = /left/i.test(i.name) ? i.name.replace(/left/i, 'right') : /right/i.test(i.name) ? i.name.replace(/right/i, 'left') : i.name; insert({...i, g: undefined, id: 'i' + seq++, name: n, x: -i.x, r: -i.r, locked: false}); };
@@ -383,7 +407,7 @@ const addNew = type => { const {w, d, h} = S.room, o = {z: Math.min(d * .4, 8)};
 const blockRow = () => { // four plain blocks, 4.00 m wide and 2.60 m high each, edge to edge and centred on the back wall
   const n = 4, w = 4, h = 2.6, d = 1, at = roomy(make('block', {w: n * w, h, d, z: d / 2})), g = 'row' + Date.now().toString(36);
   for (let k = 0; k < n; k++) { const i = make('block', {name: `Block ${k + 1}`, w, h, d, g, x: r2(at.x + (k - (n - 1) / 2) * w), z: at.z}); S.items.push(i); build(i); }
-  choose(S.items[S.items.length - n].id); commit(); toast('Four blocks added in a row. Drag one and they all move.');
+  solo = false; choose(S.items[S.items.length - n].id); commit(); toast('Four blocks added in a row. Pick Whole row or This block only to say what moves.');
 };
 
 const dialog = (title, body, acts) => { $('dt').textContent = title; $('db').replaceChildren(...body); $('da').replaceChildren(...acts, el('button', {textContent: 'Close', onclick: () => $('dlg').close()})); if (!$('dlg').open) $('dlg').showModal(); $('dlg').scrollTop = 0; };
@@ -406,7 +430,7 @@ const read = async f => { if (!f) return; if (f.size > 5e6) return toast('That f
 const picture = async () => {
   const s = sel; sel = null; mark(); const w = box.clientWidth, h = box.clientHeight; dirty = true; gl.setPixelRatio(Math.max(2, devicePixelRatio)); gl.render(scene, cam); const c = el('canvas', {width: gl.domElement.width, height: gl.domElement.height}), x = c.getContext('2d'), k = c.width / w; x.drawImage(gl.domElement, 0, 0); x.scale(k, k);
   x.font = '600 13px "Hanken Grotesk",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; for (const [, p, c] of tags) { if (c !== 'who') continue; tmp.copy(p).project(cam); if (tmp.z > 1) continue; const X = (tmp.x + 1) / 2 * w, Y = (1 - tmp.y) / 2 * h - 16; x.fillStyle = '#ffe600'; x.fillRect(X - 23, Y - 10, 46, 20); x.fillStyle = '#151514'; x.fillText('1.6 m', X, Y + 1); }
-  gl.setPixelRatio(Math.min(2, devicePixelRatio)); sel = s; mark(); const r = await give(slug() + '-' + view + '.png', await new Promise(r => c.toBlob(r, 'image/png'))); toast(r === 'ok' ? 'Picture of this view saved.' : 'The picture wasn’t saved.');
+  gl.setPixelRatio(Math.min(2, devicePixelRatio)); sel = s; mark(); const r = await give(slug() + '-' + (view === 'eye' ? 'audience' : view) + '.png', await new Promise(r => c.toBlob(r, 'image/png'))); toast(r === 'ok' ? 'Picture of this view saved.' : 'The picture wasn’t saved.');
 };
 const kit = () => {
   const G = new Map(); for (const i of S.items) if (!i.hidden && !['person', 'crowd', 'pillar'].includes(i.type)) { const n = SCREENS[i.type] ? `${cabs(i).n} cabinets, ${cabs(i).px} × ${cabs(i).py} px` : i.type === 'projector' ? `Throw ratio ${i.ratio}, image ${m(i.dist / i.ratio)} wide` : '', k = [TYPES[i.type].label, r2(i.w), r2(i.h), r2(i.d), n].join('|'), g = G.get(k) || {q: 0, t: TYPES[i.type].label, s: `${r2(i.w)} × ${r2(i.h)} × ${r2(i.d)}`, n, a: []}; g.q++; g.a.push(i.name); G.set(k, g); }
@@ -420,9 +444,11 @@ const start = hot => {
   for (const [k, t] of Object.entries(TYPES)) $('add').append(el('button', {textContent: t.label, className: k === 'person' ? 'p' : '', onclick: () => addNew(k)}));
   $('add').append(el('button', {id: 'row4', textContent: 'Row of 4 blocks, 4 × 2.6 m each', className: 'all', onclick: blockRow}));
   for (const [k, t] of VIEWS) { const b = el('button', {textContent: t, onclick: () => go(k)}); b.dataset.v = k; $('views').append(b); }
+  for (const [k, t] of SPOTS) { const b = el('button', {textContent: t, onclick: () => { if (k === 'me' && !watcher()) return toast('There’s no yellow person showing. Add one first.'); stand(k); ctl.update(); pov(); }}); b.dataset.s = k; $('povs').append(b); }
+  $('povs').append(el('button', {textContent: 'Step closer', onclick: () => walk(.5, 0)}), el('button', {textContent: 'Step back', onclick: () => walk(-.5, 0)}), el('button', {id: 'crowdb', textContent: 'Crowd', onclick: crowdOn}));
   const sl = el('button', {id: 'showl', textContent: 'Show lighting', onclick: () => { show = !show; sl.setAttribute('aria-pressed', show); S.items.forEach(build); buildRoom(); mark(); }}); sl.setAttribute('aria-pressed', false); $('views').append(sl);
   let old = null; try { old = JSON.parse(localStorage.getItem(KEY)); } catch {}
-  try { const d = hot?.d || old?.d; if (d) { S = clean(JSON.parse(d)); saved = (hot || old).saved ?? null; } } catch { S = portal(); }
+  try { const d = hot?.d || old?.d; if (d) { S = clean(JSON.parse(d)); saved = (hot?.d ? hot : old).saved ?? null; solo = !!(hot?.d ? hot : old).solo; } } catch { S = portal(); }
   now = pack();
   try { gl = new T.WebGLRenderer({antialias: true}); } catch { $('hint').textContent = 'This browser can’t draw 3D. Try the page in Chrome, Edge or Safari with graphics acceleration on.'; $('hint').style.display = 'block'; }
   if (gl) {
@@ -442,12 +468,13 @@ const start = hot => {
     if (c && k === 's') { e.preventDefault(); return save(); } if (c && k === 'o') { e.preventDefault(); return $('file').click(); } if (typing) return;
     if (c && k === 'z') { e.preventDefault(); return e.shiftKey ? step(future, past) : step(past, future); } if (c && k === 'y') { e.preventDefault(); return step(future, past); } if (c && k === 'd') { e.preventDefault(); return copy(); } if (c) return;
     if (k === 'escape') return choose(null); if (k === 'delete' || k === 'backspace') { e.preventDefault(); return del(); }
+    if (view === 'eye') { const q = {arrowup: [.5, 0], w: [.5, 0], arrowdown: [-.5, 0], s: [-.5, 0], arrowleft: [0, -.5], a: [0, -.5], arrowright: [0, .5], d: [0, .5]}[k]; if (q) { e.preventDefault(); return walk(...q); } }
     if (k === 'r') return turn(e.shiftKey ? -15 : 15);
     const s = S.snap || .05, v = {arrowleft: ['x', -s], arrowright: ['x', s], arrowup: view === 'front' || view === 'side' ? ['y', s] : ['z', -s], arrowdown: view === 'front' || view === 'side' ? ['y', -s] : ['z', s], pageup: ['y', s], pagedown: ['y', -s]}[k];
     if (v && sel) { e.preventDefault(); if (view === 'side' && v[0] === 'x') v[0] = 'z', v[1] *= -1; tweak(i => { i[v[0]] = r2(i[v[0]] + v[1]); i.y = Math.max(0, i.y); }); }
   });
   const theme = () => { buildRoom(); mark(); }; new MutationObserver(theme).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']}); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', theme);
-  window.claude?.hot?.snapshot?.(() => ({d: pack(), saved}));
+  window.claude?.hot?.snapshot?.(() => ({d: pack(), saved, solo}));
 };
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
 }
