@@ -19,6 +19,7 @@ A 3D planner for the Portal stage. Everything is in metres, and a yellow 1.6 m p
 | Check the scale | The drawing on the right shows the item beside the 1.6 m person |
 | See what a guest sees | **Guest's eyes** looks from the yellow person, 1.5 m up. Move the person to try another spot |
 | Match left and right | **Mirror copy** |
+| Build a block wall | **Row of 4 blocks** adds four 4 × 2.6 m blocks edge to edge. They move together until you press **Split the row** |
 | Keep a design | **Save file** makes a `.stage.json` file |
 | Load a design | **Open file**, or drop the file on the page |
 

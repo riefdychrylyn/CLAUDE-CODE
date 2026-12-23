@@ -63,7 +63,7 @@ const clean = s => {
     if (!t.fixed) { n.w = num(i.w, .02, 200, t.w); n.d = num(i.d, .02, 200, t.d); if (!t.flat) n.h = num(i.h, .02, 60, t.h); }
     for (const e of t.extra || []) n[e[0]] = num(i[e[0]], e[2], e[3], e[5]);
     if (/^#[0-9a-f]{6}$/i.test(i.color)) n.color = i.color;
-    n.hidden = !!i.hidden; n.locked = !!i.locked;
+    if (typeof i.g === 'string' && i.g) n.g = i.g.slice(0, 40); n.hidden = !!i.hidden; n.locked = !!i.locked;
     o.items.push(n);
   }
   return o;
@@ -163,10 +163,13 @@ const BUILD = {
     const w = i.w * .32, h = i.h * .56, y = i.h * .22; for (const s of [-1, 1]) cube(g, t, h, i.d, s * w / 2, y, 0, c()); cube(g, w + t, t, i.d, 0, y + h, 0, c()); cube(g, w + t, t, i.d, 0, y, 0, c());
   },
   barrier(g, i) { const c = mat(i.color); cube(g, i.w, .05, .05, 0, i.h - .05, i.d / 2 - .03, c); cube(g, i.w, .03, i.d, 0, 0, 0, c); const n = clamp(Math.round(i.w / .15), 1, 200); for (let k = 0; k <= n; k++) cube(g, .02, i.h - .05, .02, (i.w - .02) * (k / n - .5), 0, i.d / 2 - .03, c); proxy(g, i); },
+  block(g, i) { BUILD.any(g, i); const e = noPick(new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(i.w, i.h, i.d)), new T.LineBasicMaterial({color: show ? 0x77776f : 0x2a2a28}))); e.position.y = i.h / 2; g.add(e); },
   any(g, i) { cube(g, i.w, i.h, i.d, 0, 0, 0, mat(i.color)); }
 };
 const half = i => { const a = i.r * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); return [i.w / 2 * c + i.d / 2 * s, i.w / 2 * s + i.d / 2 * c]; };
 const edges = i => { const [a, b] = half(i); return {x0: i.x - a, x1: i.x + a, y0: i.y, y1: i.y + i.h, z0: i.z - b, z1: i.z + b}; };
+const mates = i => i.g ? S.items.filter(j => j !== i && j.g === i.g) : [];
+const carry = (i, x, y, z) => { for (const j of mates(i)) if (!j.locked) { j.x = r2(j.x + i.x - x); j.y = Math.max(0, r2(j.y + i.y - y)); j.z = r2(j.z + i.z - z); place(j); } }; // the rest of a row follows
 const place = i => { const g = meshes.get(i.id); if (g) { g.position.set(i.x, i.y, i.z); g.rotation.y = i.r * Math.PI / 180; } };
 const build = i => {
   let g = meshes.get(i.id); if (g) free(g); else { g = new T.Group(); g.userData.id = i.id; meshes.set(i.id, g); stage.add(g); }
@@ -254,7 +257,7 @@ const along = (o, dir) => { // distance along an axis nearest to the pointer ray
 const magnet = (i, axes) => { // pull edges flush with a neighbour's, or onto the centre line
   if (!S.snap) return; const reach = Math.max(.08, S.snap * .8), a = edges(i);
   for (const k of axes) { let best = reach, by = 0; const t = v => { if (Math.abs(v) < best) { best = Math.abs(v); by = v; } }; if (k === 'x') t(-i.x); if (k !== 'x') t(-a[k + 0]);
-    for (const j of S.items) if (j !== i && !j.hidden && j.type !== 'crowd' && j.type !== 'person') { const b = edges(j); for (const p of [0, 1]) for (const q of [0, 1]) t(b[k + q] - a[k + p]); }
+    for (const j of S.items) if (j !== i && !(i.g && j.g === i.g) && !j.hidden && j.type !== 'crowd' && j.type !== 'person') { const b = edges(j); for (const p of [0, 1]) for (const q of [0, 1]) t(b[k + q] - a[k + p]); }
     i[k] = best < reach ? i[k] + by : i[k]; } };
 const down = e => {
   if (!ctl || e.button > 0 || !e.isPrimary) { act = null; if (ctl) ctl.enabled = true; return; } cast(e); act = {x: e.clientX, y: e.clientY}; const i = cur();
@@ -263,17 +266,17 @@ const down = e => {
   if (near && near[1] < (e.pointerType === 'touch' ? 24 : 13)) {
     const k = near[0].userData.grip, dir = k === 'h' || k === 'y' ? new T.Vector3(0, 1, 0) : (k === 'w' ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 0, 1)).applyAxisAngle(new T.Vector3(0, 1, 0), i.r * Math.PI / 180), o = near[0].position.clone(), s = along(o, dir);
     if (s !== null) { act = {...act, k, dir, o, s, was: {...i}}; ctl.enabled = false; }
-  } else { const h = pick(); if (h && h.id === sel) {
+  } else { const q = ray.intersectObject(meshes.get(sel), true)[0], h = q && {p: q.point}; if (h) { // the selected item can be dragged even when something else is in front
     const n = view === 'front' ? new T.Vector3(0, 0, 1) : view === 'side' ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 1, 0); act = {...act, k: 'move', plane: new T.Plane().setFromNormalAndCoplanarPoint(n, h.p), p: h.p.clone(), was: {...i}}; ctl.enabled = false; } }
   if (act.k) gl.domElement.setPointerCapture(e.pointerId);
 };
 const move = e => {
-  if (!act?.k) { if (gl && e.pointerType === 'mouse' && !e.buttons && cur()) { cast(e); gl.domElement.style.cursor = pick()?.id === sel && !cur().locked ? 'move' : 'grab'; } return; }
-  if (!act.go && Math.hypot(e.clientX - act.x, e.clientY - act.y) < 4) return; act.go = 1; cast(e); const i = cur(), a = act.was; if (!i) return;
+  if (!act?.k) { if (gl && e.pointerType === 'mouse' && !e.buttons && cur()) { cast(e); gl.domElement.style.cursor = !cur().locked && ray.intersectObject(meshes.get(sel), true)[0] ? 'move' : 'grab'; } return; }
+  if (!act.go && Math.hypot(e.clientX - act.x, e.clientY - act.y) < 4) return; act.go = 1; cast(e); const i = cur(), a = act.was; if (!i) return; const {x, y, z} = i;
   if (act.k === 'move') { if (!ray.ray.intersectPlane(act.plane, tmp)) return; const q = tmp.clone().sub(act.p), ax = view === 'front' ? ['x', 'y'] : view === 'side' ? ['z', 'y'] : ['x', 'z'];
-    if (q.length() > 200) return; for (const k of ax) { i[k] = r2(snap(a[k] + q[k])); if (k === 'y') i.y = Math.max(0, i.y); } magnet(i, ax); place(i); }
+    if (q.length() > 200) return; for (const k of ax) { i[k] = r2(snap(a[k] + q[k])); if (k === 'y') i.y = Math.max(0, i.y); } magnet(i, ax); place(i); carry(i, x, y, z); }
   else { const s = along(act.o, act.dir); if (s === null) return; const v = s - act.s;
-    if (act.k === 'y') { i.y = Math.max(0, r2(snap(a.y + v))); magnet(i, ['y']); i.y = Math.max(0, i.y); place(i); } else { resize(i, act.k, r2(Math.max(S.snap || .05, snap(a[act.k] + v))), a); build(i); } }
+    if (act.k === 'y') { i.y = Math.max(0, r2(snap(a.y + v))); magnet(i, ['y']); i.y = Math.max(0, i.y); place(i); carry(i, x, y, z); } else { resize(i, act.k, r2(Math.max(S.snap || .05, snap(a[act.k] + v))), a); build(i); } }
   mark(); sync();
 };
 const up = () => { if (!act) return; if (ctl) ctl.enabled = true; const a = act; act = null; if (a.go) commit(); };
@@ -312,6 +315,7 @@ const sync = () => { document.querySelectorAll('#edit input').forEach(n => n.syn
 const facts = () => {
   const i = cur(), p = $('facts'); if (!i || !p) return; const top = i.y + i.h, out = [`Top edge ${m(top)} off the floor, ${(top / PERSON).toFixed(1)} times the 1.6 m person.`];
   if (SCREENS[i.type]) { const c = cabs(i); out.push(`About ${c.n} half-metre LED cabinets, ${c.px} × ${c.py} pixels${i.type === 'tower' ? ' across its full outline' : ''}.`); } if (i.type === 'projector') { const W = i.dist / i.ratio; out.push(`Throws an image ${m(W)} wide and ${m(W * 9 / 16)} high (16:9).`); } if (i.type === 'crowd') out.push(`${(i.w * i.d / i.n).toFixed(1)} m² each in this area.`); if (i.type === 'person') out.push('Height is fixed at 1.60 m, so it always stays a true reference.');
+  const k0 = mates(i).length; if (k0) out.push(`Part of a row: it moves together with ${k0} other${k0 > 1 ? 's' : ''}.`);
   p.textContent = out.join(' ');
   // the selected item beside the person, at one scale
   const W = 264, H = 120, w = half(i)[0] * 2, k = Math.min((H - 14) / Math.max(i.h, PERSON), (W - 24) / (w + .9)), x0 = (W - (w + .9) * k) / 2, y = H - 6, px = x0 + .25 * k, bx = x0 + .9 * k, P = 'var(--ink)';
@@ -320,17 +324,17 @@ const facts = () => {
 const cabs = i => { const L = i.type === 'tower' ? levels(i) : [{w: i.w, h: i.h}]; return {n: L.reduce((s, l) => s + Math.ceil(l.w / .5 - .01) * Math.ceil(l.h / .5 - .01), 0), px: Math.round(i.w * 1000 / i.pitch), py: Math.round(i.h * 1000 / i.pitch)}; };
 const editor = () => {
   const i = cur(), E = $('edit'); if (!i) { E.replaceChildren(el('h2', {textContent: 'Nothing selected'}), el('p', {className: 'note', textContent: 'Click an item in the view, or pick it from the list, to change its size and position.'})); return; }
-  const t = TYPES[i.type], live = f => v => { f(v); build(i); mark(); facts(); }, L = i.locked, dim = (k, x) => field('f-' + k, x, () => r2(i[k]), live(v => { if (k === 'w') i.w = v; else resize(i, k, v); }), {min: .02, max: k === 'h' ? 60 : 200, off: L || t.fixed || (k === 'h' && t.flat)});
+  const t = TYPES[i.type], live = f => v => { f(v); build(i); mark(); facts(); }, shift = f => live(v => { const {x, y, z} = i; f(v); carry(i, x, y, z); }), L = i.locked, dim = (k, x) => field('f-' + k, x, () => r2(i[k]), live(v => { if (k === 'w') i.w = v; else resize(i, k, v); }), {min: .02, max: k === 'h' ? 60 : 200, off: L || t.fixed || (k === 'h' && t.flat)});
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.id = 'scale'; svg.setAttribute('viewBox', '0 0 264 120'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Selected item beside the 1.6 m person, at the same scale');
   const b = (x, f, o = {}) => el('button', {textContent: x, onclick: f, ...o});
   E.replaceChildren(field('f-name', 'Name', () => i.name, v => { i.name = v || t.label; list(); }, {type: 'text'}), svg, el('p', {className: 'note', id: 'facts'}),
     el('h2', {textContent: 'Size in metres'}), el('div', {className: 'grid'}, dim('w', 'Width'), dim('h', 'Height'), dim('d', 'Depth')),
     el('h2', {textContent: 'Position in metres'}), el('div', {className: 'grid two'},
-      field('f-x', 'Right of centre', () => r2(i.x), live(v => i.x = v), {off: L}), field('f-z', 'Gap to back wall', () => r2(edges(i).z0), live(v => i.z += v - edges(i).z0), {off: L}),
-      field('f-y', 'Height off floor', () => r2(i.y), live(v => i.y = v), {min: 0, max: 60, off: L}), field('f-r', 'Turn (°)', () => i.r, live(v => i.r = v), {min: -360, max: 360, step: 5, off: L}),
+      field('f-x', 'Right of centre', () => r2(i.x), shift(v => i.x = v), {off: L}), field('f-z', 'Gap to back wall', () => r2(edges(i).z0), shift(v => i.z += v - edges(i).z0), {off: L}),
+      field('f-y', 'Height off floor', () => r2(i.y), shift(v => i.y = v), {min: 0, max: 60, off: L}), field('f-r', 'Turn (°)', () => i.r, live(v => i.r = v), {min: -360, max: 360, step: 5, off: L}),
       ...(t.extra || []).map(([k, x, a, z, s]) => field('f-' + k, x, () => i[k], live(v => i[k] = s === 1 && k === 'n' ? Math.round(v) : v), {min: a, max: z, step: s, off: L})),
       ...(i.type === 'person' ? [] : [field('f-color', 'Colour', () => i.color, live(v => i.color = v), {type: 'color', off: L})])),
-    el('div', {className: 'acts'}, b('Centre it', () => tweak(i => { i.x = 0; }), {disabled: L}), b('Rest on what’s below', () => tweak(rest), {disabled: L}), b('Copy', copy), b('Mirror copy', mirror), b(L ? 'Unlock' : 'Lock', () => { i.locked = !L; mark(); editor(); commit(); }), b('Delete', del, {disabled: L})));
+    el('div', {className: 'acts'}, b('Centre it', () => tweak(i => { const a = [i, ...mates(i)].map(edges); i.x = r2(i.x - (Math.min(...a.map(e => e.x0)) + Math.max(...a.map(e => e.x1))) / 2); }), {disabled: L}), b('Rest on what’s below', () => tweak(rest), {disabled: L}), b('Copy', copy), b('Mirror copy', mirror), b(L ? 'Unlock' : 'Lock', () => { i.locked = !L; mark(); editor(); commit(); }), ...(mates(i).length ? [b('Split the row', () => { const g = i.g; for (const j of S.items) if (j.g === g) delete j.g; editor(); commit(); })] : []), b('Delete', del, {disabled: L})));
   facts();
 };
 const list = () => $('list').replaceChildren(...S.items.map(i => { const n = el('button', {className: 'n', textContent: i.name, title: i.name, onclick: () => choose(i.id)}); n.dataset.id = i.id; n.setAttribute('aria-pressed', i.id === sel);
@@ -343,11 +347,11 @@ const roomPanel = () => {
 const refresh = () => { mark(); list(); editor(); roomPanel(); chrome(); hint(); };
 
 /* ---------- actions ---------- */
-const tweak = f => { const i = cur(); if (!i || i.locked) return; f(i); build(i); mark(); sync(); commit(); };
-const rest = i => { const a = edges(i); let y = 0; for (const j of S.items) if (j !== i && !j.hidden && !['person', 'crowd', 'canopy', 'light', 'projector'].includes(j.type)) { const b = edges(j), e = .01; if (a.x0 < b.x1 - e && a.x1 > b.x0 + e && a.z0 < b.z1 - e && a.z1 > b.z0 + e && b.y1 <= i.y + i.h / 2 + e) y = Math.max(y, b.y1); } i.y = r2(y); };
+const tweak = f => { const i = cur(); if (!i || i.locked) return; const {x, y, z} = i; f(i); carry(i, x, y, z); build(i); mark(); sync(); commit(); };
+const rest = i => { const a = edges(i); let y = 0; for (const j of S.items) if (j !== i && !(i.g && j.g === i.g) && !j.hidden && !['person', 'crowd', 'canopy', 'light', 'projector'].includes(j.type)) { const b = edges(j), e = .01; if (a.x0 < b.x1 - e && a.x1 > b.x0 + e && a.z0 < b.z1 - e && a.z1 > b.z0 + e && b.y1 <= i.y + i.h / 2 + e) y = Math.max(y, b.y1); } i.y = r2(y); };
 const insert = i => { S.items.push(i); build(i); choose(i.id); commit(); };
-const copy = () => { const i = cur(); if (i) insert({...i, id: 'i' + seq++, x: r2(i.x + (i.x + i.w * 1.5 > S.room.w / 2 ? -1 : 1) * Math.max(.5, Math.min(i.w, S.room.w / 4))), locked: false}); };
-const mirror = () => { const i = cur(); if (!i) return; if (Math.abs(i.x) < .01) return toast('It sits on the centre line, so a mirror copy would land on top of it.'); const n = /left/i.test(i.name) ? i.name.replace(/left/i, 'right') : /right/i.test(i.name) ? i.name.replace(/right/i, 'left') : i.name; insert({...i, id: 'i' + seq++, name: n, x: -i.x, r: -i.r, locked: false}); };
+const copy = () => { const i = cur(); if (i) insert({...i, g: undefined, id: 'i' + seq++, x: r2(i.x + (i.x + i.w * 1.5 > S.room.w / 2 ? -1 : 1) * Math.max(.5, Math.min(i.w, S.room.w / 4))), locked: false}); };
+const mirror = () => { const i = cur(); if (!i) return; if (Math.abs(i.x) < .01) return toast('It sits on the centre line, so a mirror copy would land on top of it.'); const n = /left/i.test(i.name) ? i.name.replace(/left/i, 'right') : /right/i.test(i.name) ? i.name.replace(/right/i, 'left') : i.name; insert({...i, g: undefined, id: 'i' + seq++, name: n, x: -i.x, r: -i.r, locked: false}); };
 const del = () => { const i = cur(); if (!i || i.locked) return; S.items = S.items.filter(j => j !== i); const g = meshes.get(i.id); free(g); stage.remove(g); meshes.delete(i.id); sel = null; refresh(); commit(); toast(`${i.name} deleted. Undo brings it back.`); };
 const roomy = i => { // slide sideways, then towards the guests, to the first clear spot
   const e = .01, hit = () => { const a = edges(i); return S.items.some(j => { if (j.hidden || j.type === 'crowd') return false; const b = edges(j); return a.x0 < b.x1 - e && a.x1 > b.x0 + e && a.y0 < b.y1 - e && a.y1 > b.y0 + e && a.z0 < b.z1 - e && a.z1 > b.z0 + e; }); }, x = i.x, z = i.z, W = S.room.w / 2 - i.w / 2, D = S.room.d - i.d / 2;
@@ -355,6 +359,12 @@ const roomy = i => { // slide sideways, then towards the guests, to the first cl
   for (let zz = z; zz <= D; zz += 1) for (let k = 0; k <= S.room.w; k++) for (const s of k ? [1, -1] : [1]) { i.x = r2(x + s * k * .5); i.z = r2(zz); if (Math.abs(i.x) <= W + e && !hit()) return i; }
   return Object.assign(i, {x, z}); };
 const addNew = type => { const {w, d, h} = S.room, o = {z: Math.min(d * .4, 8)}; if (type === 'canopy') Object.assign(o, {w: Math.min(12, w - 1), y: Math.max(0, r2(h - .8))}); if (type === 'truss') o.y = Math.max(0, r2(h - .8)); if (type === 'projector') Object.assign(o, {y: r2(Math.max(0, h - 1)), z: Math.min(d - 1, 10), r: 180}); if (type === 'pillar') o.h = h; if (type === 'crowd') Object.assign(o, {w: Math.min(10, w - 2), d: r2(Math.max(2, d * .5)), z: r2(d * .7)}); if (type === 'person') Object.assign(o, {x: -1.5, z: Math.min(d * .4, 6.5)}); insert(roomy(make(type, o))); };
+
+const blockRow = () => { // four plain blocks, 4.00 m wide and 2.60 m high each, edge to edge and centred on the back wall
+  const n = 4, w = 4, h = 2.6, d = 1, at = roomy(make('block', {w: n * w, h, d, z: d / 2})), g = 'row' + Date.now().toString(36);
+  for (let k = 0; k < n; k++) { const i = make('block', {name: `Block ${k + 1}`, w, h, d, g, x: r2(at.x + (k - (n - 1) / 2) * w), z: at.z}); S.items.push(i); build(i); }
+  choose(S.items[S.items.length - n].id); commit(); toast('Four blocks added in a row. Drag one and they all move.');
+};
 
 const dialog = (title, body, acts) => { $('dt').textContent = title; $('db').replaceChildren(...body); $('da').replaceChildren(...acts, el('button', {textContent: 'Close', onclick: () => $('dlg').close()})); if (!$('dlg').open) $('dlg').showModal(); $('dlg').scrollTop = 0; };
 const copyText = async (t, area) => { try { await navigator.clipboard.writeText(t); toast('Copied.'); $('dlg').close(); } catch { if (area) { area.focus(); area.select(); } } };
@@ -388,6 +398,7 @@ const kit = () => {
 /* ---------- wiring ---------- */
 const start = hot => {
   for (const [k, t] of Object.entries(TYPES)) $('add').append(el('button', {textContent: t.label, className: k === 'person' ? 'p' : '', onclick: () => addNew(k)}));
+  $('add').append(el('button', {id: 'row4', textContent: 'Row of 4 blocks, 4 × 2.6 m each', className: 'all', onclick: blockRow}));
   for (const [k, t] of VIEWS) { const b = el('button', {textContent: t, onclick: () => go(k)}); b.dataset.v = k; $('views').append(b); }
   const sl = el('button', {id: 'showl', textContent: 'Show lighting', onclick: () => { show = !show; sl.setAttribute('aria-pressed', show); S.items.forEach(build); buildRoom(); mark(); }}); sl.setAttribute('aria-pressed', false); $('views').append(sl);
   let old = null; try { old = JSON.parse(localStorage.getItem(KEY)); } catch {}
