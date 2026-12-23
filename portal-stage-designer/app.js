@@ -70,7 +70,7 @@ const clean = s => {
 };
 const pack = () => JSON.stringify({app: KEY, version: 1, units: 'metres', ...S, items: S.items.map(({id, ...i}) => i)}, null, 1);
 
-let S = portal(), sel = null, view = '3d', show = false, past = [], future = [], now = '', saved = null, solo = false; // solo: a block in a row is moved on its own
+let S = portal(), sel = null, view = '3d', show = false, past = [], future = [], now = '', saved = null, solo = true, by = {m: .5, a: 15}; // solo: a block in a row is moved on its own; by: how far one press of a button goes
 const cur = () => S.items.find(i => i.id === sel);
 
 /* ---------- 3D set-up ---------- */
@@ -324,7 +324,7 @@ const click = e => { if (!gl || view === 'eye') return; cast(e); const h = pick(
 const resize = (i, k, v, from = i) => { const old = from[k], b = (v - old) / 2, q = i.r * Math.PI / 180; i[k] = v; if (k === 'w') { i.x = from.x + b * Math.cos(q); i.z = from.z - b * Math.sin(q); } if (k === 'd') { i.x = from.x + b * Math.sin(q); i.z = from.z + b * Math.cos(q); } };
 
 /* ---------- history ---------- */
-const store = () => { try { localStorage.setItem(KEY, JSON.stringify({d: now, saved, solo})); } catch {} };
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify({d: now, saved, whole: !solo, by})); } catch {} };
 const commit = () => { const j = pack(); if (j !== now) { past.push(now); if (past.length > 120) past.shift(); future = []; now = j; } store(); chrome(); };
 const load = (j, keep) => { const at = keep ? S.items.findIndex(i => i.id === sel) : -1; S = clean(JSON.parse(j)); for (const g of meshes.values()) { free(g); stage.remove(g); } meshes.clear(); sel = S.items[at]?.id || null; S.items.forEach(build); buildRoom(); };
 const step = (a, b) => { if (!a.length) return; b.push(now); now = a.pop(); const room = JSON.stringify(S.room); load(now, true); if (JSON.stringify(S.room) !== room) go(view); refresh(); store(); };
@@ -361,13 +361,20 @@ const facts = () => {
   $('scale').innerHTML = `<g fill="#ffe600" stroke="${P}" stroke-width="1"><circle cx="${px}" cy="${y - 1.485 * k}" r="${.115 * k}"/><rect x="${px - .19 * k}" y="${y - 1.34 * k}" width="${.38 * k}" height="${.62 * k}" rx="${.12 * k}"/><rect x="${px - .15 * k}" y="${y - .74 * k}" width="${.3 * k}" height="${.74 * k}" rx="${.05 * k}"/></g>` + (i.type === 'person' ? '' : (i.type === 'tower' && !(i.r % 180) ? levels(i) : [{w, h: i.h, y: 0}]).map(l => `<rect x="${bx + (w - l.w) / 2 * k}" y="${y - (l.y + l.h) * k}" width="${Math.max(1, l.w * k)}" height="${Math.max(1, l.h * k)}" fill="${i.color}" stroke="${P}"/>`).join('')) + `<path d="M0 ${y}H${W}" stroke="${P}"/>`;
 };
 const cabs = i => { const L = i.type === 'tower' ? levels(i) : [{w: i.w, h: i.h}]; return {n: L.reduce((s, l) => s + Math.ceil(l.w / .5 - .01) * Math.ceil(l.h / .5 - .01), 0), px: Math.round(i.w * 1000 / i.pitch), py: Math.round(i.h * 1000 / i.pitch)}; };
+const picker = (i, b) => { // for a row: one button per block, then the whole row
+  if (!row(i).length) return []; const L = S.items.filter(j => j.g === i.g), set = (v, id, k) => () => { solo = v; choose(id); store(); $(k)?.focus(); };
+  const n = L.map((j, k) => { const c = b(String(k + 1), set(true, j.id, 'b-n' + k), {id: 'b-n' + k, title: j.name}); c.setAttribute('aria-label', j.name + ' only'); c.setAttribute('aria-pressed', solo && j === i); return c; }), all = b('Whole row', set(false, i.id, 'b-row'), {id: 'b-row'}); all.setAttribute('aria-pressed', !solo);
+  return [el('p', {className: 'note', textContent: 'Which block to move:'}), el('div', {id: 'pick', role: 'group', ariaLabel: 'Which block to move'}, ...n, all)];
+};
 const editor = () => {
   const i = cur(), E = $('edit'); if (!i) { E.replaceChildren(el('h2', {textContent: 'Nothing selected'}), el('p', {className: 'note', textContent: 'Click an item in the view, or pick it from the list, to change its size and position.'})); return; }
   const t = TYPES[i.type], live = f => v => { f(v); build(i); mark(); facts(); }, shift = f => live(v => { const {x, y, z} = i; f(v); carry(i, x, y, z); }), L = i.locked, dim = (k, x) => field('f-' + k, x, () => r2(i[k]), live(v => { if (k === 'w') i.w = v; else resize(i, k, v); }), {min: .02, max: k === 'h' ? 60 : 200, off: L || t.fixed || (k === 'h' && t.flat)});
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.id = 'scale'; svg.setAttribute('viewBox', '0 0 264 120'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Selected item beside the 1.6 m person, at the same scale');
   const b = (x, f, o = {}) => el('button', {textContent: x, onclick: f, ...o});
   E.replaceChildren(field('f-name', 'Name', () => i.name, v => { i.name = v || t.label; list(); }, {type: 'text'}), svg, el('p', {className: 'note', id: 'facts'}),
-    el('h2', {textContent: 'Move and turn'}), ...(row(i).length ? [el('div', {className: 'grid two'}, ...[['Whole row', false], ['This block only', true]].map(([x, v]) => { const n = b(x, () => { solo = v; mark(); editor(); store(); }, {id: v ? 'b-one' : 'b-row'}); n.setAttribute('aria-pressed', solo === v); return n; }))] : []), el('div', {className: 'grid two'}, b('↑ Back 0.5 m', () => slide(-.5), {id: 'b-back', disabled: L}), b('↓ Forward 0.5 m', () => slide(.5), {id: 'b-fwd', disabled: L}), b('↺ Turn 15°', () => turn(15), {id: 'b-ccw', disabled: L}), b('↻ Turn 15°', () => turn(-15), {id: 'b-cw', disabled: L})),
+    el('h2', {textContent: 'Move and turn'}), ...picker(i, b), el('div', {className: 'grid two', id: 'pad'},
+      ...[['← Left', 'b-left', () => slide('x', -by.m)], ['→ Right', 'b-right', () => slide('x', by.m)], ['↑ Up', 'b-up', () => slide('y', by.m)], ['↓ Down', 'b-down', () => slide('y', -by.m)], ['↖ Back', 'b-back', () => slide('z', -by.m)], ['↘ Forward', 'b-fwd', () => slide('z', by.m)], ['↺ Turn left', 'b-ccw', () => turn(by.a)], ['↻ Turn right', 'b-cw', () => turn(-by.a)]].map(([x, id, f]) => b(x, f, {id, disabled: L})),
+      field('f-by', 'Each press, m', () => by.m, v => by.m = v, {min: .01, max: 20}), field('f-ba', 'Each turn, °', () => by.a, v => by.a = v, {min: 1, max: 180, step: 5})),
     el('h2', {textContent: 'Size in metres'}), el('div', {className: 'grid'}, dim('w', 'Width'), dim('h', 'Height'), dim('d', 'Depth')),
     el('h2', {textContent: 'Position in metres'}), el('div', {className: 'grid two'},
       field('f-x', 'Right of centre', () => r2(i.x), shift(v => i.x = v), {off: L}), field('f-z', 'Gap to back wall', () => r2(edges(i).z0), shift(v => i.z += v - edges(i).z0), {off: L}),
@@ -388,9 +395,9 @@ const refresh = () => { mark(); list(); editor(); roomPanel(); chrome(); hint();
 
 /* ---------- actions ---------- */
 const turn = deg => { const i = cur(); if (!i || i.locked) return; spin(pose(i), deg); mark(); sync(); commit(); };
-const slide = d => tweak(i => { // back is towards the back wall; stops at the walls
-  const e = [i, ...mates(i)].map(edges), back = Math.min(...e.map(a => a.z0)), front = S.room.d - Math.max(...e.map(a => a.z1)), v = d < 0 ? Math.min(0, Math.max(d, -back)) : Math.max(0, Math.min(d, front));
-  if (Math.abs(v) < .005) toast(d < 0 ? 'It’s already against the back wall.' : 'It’s already at the front of the room.'); else i.z = r4(i.z + v); });
+const slide = (k, d) => tweak(i => { // x is left and right, y up and down, z back and forward; stops at the walls, floor and ceiling
+  const e = [i, ...mates(i).filter(j => !j.locked)].map(edges), lo = {x: -S.room.w / 2, y: 0, z: 0}[k], hi = {x: S.room.w / 2, y: S.room.h, z: S.room.d}[k], back = Math.min(...e.map(a => a[k + 0])) - lo, on = hi - Math.max(...e.map(a => a[k + 1])), v = d < 0 ? Math.min(0, Math.max(d, -back)) : Math.max(0, Math.min(d, on));
+  if (Math.abs(v) < .005) toast({x: d < 0 ? 'It’s already at the left wall.' : 'It’s already at the right wall.', y: d < 0 ? 'It’s already on the floor.' : 'It’s already at the ceiling.', z: d < 0 ? 'It’s already against the back wall.' : 'It’s already at the front of the room.'}[k]); else i[k] = r4(i[k] + v); });
 const tweak = f => { const i = cur(); if (!i || i.locked) return; const {x, y, z} = i; f(i); carry(i, x, y, z); build(i); mark(); sync(); commit(); };
 const rest = i => { const a = edges(i); let y = 0; for (const j of S.items) if (j !== i && !tied(i, j) && !j.hidden && !['person', 'crowd', 'canopy', 'light', 'projector'].includes(j.type)) { const b = edges(j), e = .01; if (a.x0 < b.x1 - e && a.x1 > b.x0 + e && a.z0 < b.z1 - e && a.z1 > b.z0 + e && b.y1 <= i.y + i.h / 2 + e) y = Math.max(y, b.y1); } i.y = r2(y); };
 const insert = i => { S.items.push(i); build(i); choose(i.id); commit(); };
@@ -407,7 +414,7 @@ const addNew = type => { const {w, d, h} = S.room, o = {z: Math.min(d * .4, 8)};
 const blockRow = () => { // four plain blocks, 4.00 m wide and 2.60 m high each, edge to edge and centred on the back wall
   const n = 4, w = 4, h = 2.6, d = 1, at = roomy(make('block', {w: n * w, h, d, z: d / 2})), g = 'row' + Date.now().toString(36);
   for (let k = 0; k < n; k++) { const i = make('block', {name: `Block ${k + 1}`, w, h, d, g, x: r2(at.x + (k - (n - 1) / 2) * w), z: at.z}); S.items.push(i); build(i); }
-  solo = false; choose(S.items[S.items.length - n].id); commit(); toast('Four blocks added in a row. Pick Whole row or This block only to say what moves.');
+  solo = true; choose(S.items[S.items.length - n].id); commit(); toast('Four blocks added. Pick 1, 2, 3 or 4 to move one, or Whole row to move them all.');
 };
 
 const dialog = (title, body, acts) => { $('dt').textContent = title; $('db').replaceChildren(...body); $('da').replaceChildren(...acts, el('button', {textContent: 'Close', onclick: () => $('dlg').close()})); if (!$('dlg').open) $('dlg').showModal(); $('dlg').scrollTop = 0; };
@@ -448,7 +455,7 @@ const start = hot => {
   $('povs').append(el('button', {textContent: 'Step closer', onclick: () => walk(.5, 0)}), el('button', {textContent: 'Step back', onclick: () => walk(-.5, 0)}), el('button', {id: 'crowdb', textContent: 'Crowd', onclick: crowdOn}));
   const sl = el('button', {id: 'showl', textContent: 'Show lighting', onclick: () => { show = !show; sl.setAttribute('aria-pressed', show); S.items.forEach(build); buildRoom(); mark(); }}); sl.setAttribute('aria-pressed', false); $('views').append(sl);
   let old = null; try { old = JSON.parse(localStorage.getItem(KEY)); } catch {}
-  try { const d = hot?.d || old?.d; if (d) { S = clean(JSON.parse(d)); saved = (hot?.d ? hot : old).saved ?? null; solo = !!(hot?.d ? hot : old).solo; } } catch { S = portal(); }
+  try { const d = hot?.d || old?.d; if (d) { S = clean(JSON.parse(d)); saved = (hot?.d ? hot : old).saved ?? null; const o = hot?.d ? hot : old; solo = !o.whole; by = {m: num(o.by?.m, .01, 20, .5), a: num(o.by?.a, 1, 180, 15)}; } } catch { S = portal(); }
   now = pack();
   try { gl = new T.WebGLRenderer({antialias: true}); } catch { $('hint').textContent = 'This browser can’t draw 3D. Try the page in Chrome, Edge or Safari with graphics acceleration on.'; $('hint').style.display = 'block'; }
   if (gl) {
@@ -469,12 +476,12 @@ const start = hot => {
     if (c && k === 'z') { e.preventDefault(); return e.shiftKey ? step(future, past) : step(past, future); } if (c && k === 'y') { e.preventDefault(); return step(future, past); } if (c && k === 'd') { e.preventDefault(); return copy(); } if (c) return;
     if (k === 'escape') return choose(null); if (k === 'delete' || k === 'backspace') { e.preventDefault(); return del(); }
     if (view === 'eye') { const q = {arrowup: [.5, 0], w: [.5, 0], arrowdown: [-.5, 0], s: [-.5, 0], arrowleft: [0, -.5], a: [0, -.5], arrowright: [0, .5], d: [0, .5]}[k]; if (q) { e.preventDefault(); return walk(...q); } }
-    if (k === 'r') return turn(e.shiftKey ? -15 : 15);
+    if (k === 'r') return turn(e.shiftKey ? -by.a : by.a);
     const s = S.snap || .05, v = {arrowleft: ['x', -s], arrowright: ['x', s], arrowup: view === 'front' || view === 'side' ? ['y', s] : ['z', -s], arrowdown: view === 'front' || view === 'side' ? ['y', -s] : ['z', s], pageup: ['y', s], pagedown: ['y', -s]}[k];
     if (v && sel) { e.preventDefault(); if (view === 'side' && v[0] === 'x') v[0] = 'z', v[1] *= -1; tweak(i => { i[v[0]] = r2(i[v[0]] + v[1]); i.y = Math.max(0, i.y); }); }
   });
   const theme = () => { buildRoom(); mark(); }; new MutationObserver(theme).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']}); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', theme);
-  window.claude?.hot?.snapshot?.(() => ({d: pack(), saved, solo}));
+  window.claude?.hot?.snapshot?.(() => ({d: pack(), saved, whole: !solo, by}));
 };
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
 }

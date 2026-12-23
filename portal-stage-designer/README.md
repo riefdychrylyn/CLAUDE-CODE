@@ -15,13 +15,13 @@ A 3D planner for the Portal stage. Everything is in metres, and a yellow 1.6 m p
 |---|---|
 | Add something | Pick it under **Add to the stage** |
 | Move it | Click it, then drag it. Arrow keys nudge, Page Up and Page Down lift |
-| Move it back and forth | Pull the straight arrow on the floor, or press **Back** and **Forward** |
-| Turn it | Pull the curved arrow (5° steps, hold Shift for any angle), press **Turn 15°**, or press R. A row turns as one |
+| Move it in steps | **Left**, **Right**, **Up**, **Down**, **Back** and **Forward**. Set the step under **Each press** |
+| Turn it | Pull the curved arrow (5° steps, hold Shift for any angle), press **Turn left** or **Turn right**, or press R |
 | Resize it | Pull a dot, or type the size on the right |
 | Check the scale | The drawing on the right shows the item beside the 1.6 m person |
 | See it as the audience | **Audience view**: pick Front row, Middle, Back, a side, or the yellow person. Drag to look, arrow keys to walk, **Crowd** fills the room |
 | Match left and right | **Mirror copy** |
-| Build a block wall | **Row of 4 blocks** adds four 4 × 2.6 m blocks edge to edge. **Whole row** moves all four, **This block only** moves the one you selected |
+| Build a block wall | **Row of 4 blocks** adds four 4 × 2.6 m blocks edge to edge. Pick **1**, **2**, **3** or **4** to move and turn one block, or **Whole row** for all of them |
 | Keep a design | **Save file** makes a `.stage.json` file |
 | Load a design | **Open file**, or drop the file on the page |
 
