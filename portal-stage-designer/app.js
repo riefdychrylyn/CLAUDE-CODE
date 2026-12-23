@@ -20,6 +20,7 @@ const TYPES = {
   speaker:  {label: 'Speaker stack', w: .7, h: 2, d: .8, color: '#1d1d1c', extra: [['n', 'Boxes', 1, 8, 1, 2]]},
   light:    {label: 'Moving light', w: .4, h: .6, d: .4, color: '#ffffff', extra: [['tilt', 'Tilt down (°)', -90, 90, 5, 25]]},
   projector:{label: 'Projector', w: .5, h: .2, d: .5, color: '#ffffff', extra: [['ratio', 'Throw ratio', .2, 10, .1, 1.2], ['dist', 'Distance to image (m)', .5, 40, .5, 8], ['tilt', 'Tilt down (°)', -90, 90, 1, 8]]},
+  boxes:    {label: 'Cardboard wall', w: 4, h: 2.6, d: .6, color: '#c79a63', extra: [['relief', 'Depth range (m)', 0, .6, .05, .15], ['big', 'Largest box (m)', .4, 1.2, .2, .8], ['crest', 'Uneven top (m)', 0, 1, .2, .2], ['seed', 'Arrangement no.', 1, 999, 1, 1]]},
   screen:   {label: 'Projection surface', w: 4, h: 2.5, d: .05, color: '#f4f4f1'},
   ring:     {label: 'Gold ring and door', w: 2.4, h: 2.4, d: .15, color: '#e0a526'},
   barrier:  {label: 'Crowd barrier', w: 3, h: 1.1, d: .5, color: '#9a9a96'},
@@ -49,6 +50,20 @@ const portal = () => ({name: 'Portal stage', room: {w: 16, d: 20, h: 5}, guests:
   make('speaker', {name: 'Speakers right', x: 7, z: 4}),
   make('crowd', {name: 'Guests', w: 12, d: 10, z: 13, hidden: true})]});
 
+const cardboard = () => { // four 4 × 2.6 m walls of boxes: two flat behind the DJ, two wings turned 35° towards the guests
+  const Q = 35 * Math.PI / 180, front = 1.1, up = .8, d = .6, g = 'cardboard', items = [], X = v => Math.round(v * 1e4) / 1e4;
+  const cx = 4 + 2 * Math.cos(Q) + d / 2 * Math.sin(Q), cz = front + 2 * Math.sin(Q) - d / 2 * Math.cos(Q), spots = [[-cx, cz, 35], [-2, front - d / 2, 0], [2, front - d / 2, 0], [cx, cz, -35]];
+  items.push(make('person', {name: '1.6 m person', x: 2.6, z: 6}), make('person', {name: '1.6 m DJ', x: 0, y: up, z: 2.1}));
+  spots.forEach(([x, z, r], k) => items.push(make('boxes', {name: `Block ${k + 1}`, x: X(x), y: up, z: X(z), r, d, g, seed: [7, 12, 23, 31][k]})));
+  items.push(make('deck', {name: 'Stage deck', w: 8, h: up, d: 3.1, z: 2.05, color: '#2a2a28'}));
+  for (const [n, k] of [['left', 0], ['right', 3]]) items.push(make('deck', {name: `Plinth ${n}`, w: 4, h: up, d, x: X(spots[k][0]), z: X(spots[k][1]), r: spots[k][2], color: '#2a2a28'}));
+  items.push(make('booth', {name: 'DJ booth', y: up, z: 2.9}), make('canopy', {name: 'Ceiling canopy', w: 14, d: 6, y: 4.2, z: 4.9}));
+  // one projector per wall, all on one truss: the wing pair sits square to its wing
+  const wx = X(4 + 2 * Math.cos(Q) - 8 * Math.sin(Q)); [[-wx, -145, 1.7, 7.97, 13.4], [-2, 180, 1.65, 7.69, 13.9], [2, 180, 1.65, 7.69, 13.9], [wx, 145, 1.7, 7.97, 13.4]].forEach(([x, r, ratio, dist, tilt], k) => items.push(make('projector', {name: `Projector ${k + 1}`, x, y: 3.9, z: 8.8, r, ratio, dist, tilt})));
+  items.push(make('truss', {name: 'Projector truss', w: 6, y: 4.15, z: 8.8}), make('speaker', {name: 'Speakers left', x: -7.4, z: 4.5}), make('speaker', {name: 'Speakers right', x: 7.4, z: 4.5}), make('crowd', {name: 'Guests', w: 12, d: 11, z: 12.5, hidden: true}));
+  return {name: 'Portal cardboard stage', room: {w: 16, d: 20, h: 5}, guests: 200, snap: .1, items};
+};
+
 /* ---------- reading a saved design ---------- */
 const num = (v, a, b, def) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : def;
 const clean = s => {
@@ -71,7 +86,7 @@ const clean = s => {
 const pack = () => JSON.stringify({app: KEY, version: 1, units: 'metres', ...S, items: S.items.map(({id, ...i}) => i)}, null, 1);
 
 let S = portal(), sel = null, view = '3d', show = false, past = [], future = [], now = '', saved = null, solo = true, by = {m: .5, a: 15, s: 10}; // solo: a block in a row is moved on its own; by: how far one press of a button goes, in metres, degrees and percent
-let also = new Set(), many = false, own = false; // also: ids selected besides sel; many: every click adds or removes; own: a selection turns item by item, each on its spot
+let shown = 'tunnel', also = new Set(), many = false, own = false; // also: ids selected besides sel; many: every click adds or removes; own: a selection turns item by item, each on its spot
 const cur = () => S.items.find(i => i.id === sel), picked = () => S.items.filter(i => i.id === sel || also.has(i.id));
 
 /* ---------- 3D set-up ---------- */
@@ -113,7 +128,29 @@ const cabinets = (g, w, h, x, y, z) => { // half-metre LED cabinets drawn on the
 const levels = i => Array.from({length: i.n}, (_, k) => ({w: i.w * (1 - k / i.n * .75), h: i.h / i.n, y: k * i.h / i.n}));
 const proxy = (g, i) => g.add(Object.assign(new T.Mesh(new T.BoxGeometry(i.w, i.h, i.d), new T.MeshBasicMaterial({visible: false})), {})) && g.children[g.children.length - 1].position.set(0, i.h / 2, 0);
 const aim = i => { const a = i.tilt * Math.PI / 180; return new T.Vector3(0, -Math.sin(a), Math.cos(a)); };
+// packs closed boxes on a 20 cm grid so the wall is filled exactly: same number, same arrangement. s: how far a front sits back from the foremost one
+const packed = i => {
+  let q = (Math.floor(i.seed) * 7919 + 13) >>> 0; const rnd = () => { q = (q + 0x6D2B79F5) >>> 0; let t = Math.imul(q ^ q >>> 15, 1 | q); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const nx = clamp(Math.round(i.w / .2), 1, 120), ny = clamp(Math.round(i.h / .2), 1, 60), cw = i.w / nx, ch = i.h / ny, full = Array.from({length: ny}, () => Array(nx).fill(0)), max = Math.max(2, Math.round(i.big / .2)), out = [], rel = Math.min(i.relief, Math.max(0, i.d - .1)), L = Math.floor(rel / .05 + 1e-6);
+  const cut = Math.min(ny - 1, Math.round(i.crest / .2)); if (cut) for (let x = 0; x < nx;) { const n = 2 + Math.floor(rnd() * 3), c = rnd() < .45 && x && x + n < nx ? 1 + Math.floor(rnd() * cut) : 0; for (let k = x; k < Math.min(nx, x + n); k++) for (let y = 0; y < c; y++) full[ny - 1 - y][k] = 1; x += n; }
+  const SZ = [[4, 3, 3], [3, 3, 3], [3, 2, 5], [2, 3, 4], [2, 2, 4], [4, 2, 2], [5, 3, 1], [5, 4, 1], [6, 4, 1]].filter(a => a[0] <= max);
+  for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) if (!full[y][x]) {
+    const fits = (w, h) => { if (x + w > nx || y + h > ny) return false; for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) if (full[y + b][x + a]) return false; return true; };
+    let F = SZ.filter(a => fits(a[0], a[1])); if (!F.length) F = [[3, 1, 1], [1, 3, 1], [2, 1, 2], [1, 2, 2]].filter(a => fits(a[0], a[1])); if (!F.length) F = [[1, 1, 1]];
+    let t = rnd() * F.reduce((s, a) => s + a[2], 0), a = F[0]; for (const f of F) { a = f; if ((t -= f[2]) < 0) break; }
+    for (let b = 0; b < a[1]; b++) for (let c = 0; c < a[0]; c++) full[y + b][x + c] = 1;
+    out.push({x: -i.w / 2 + cw * (x + a[0] / 2), y: ch * y, w: cw * a[0], h: ch * a[1], s: L && x && x + a[0] < nx ? Math.floor(rnd() * (L + 1)) * rel / L : (rnd(), 0), t: rnd()}); // the end boxes sit flush, so neighbouring walls close up
+  }
+  return {L: out, rel: L ? rel : 0, deep: Math.max(.05, i.d - (L ? rel : 0) - .05)};
+};
+const cm = v => Math.round(v * 100), sizes = i => { const p = packed(i), M = new Map(); for (const b of p.L) { const k = `${cm(b.w)} × ${cm(b.h)} × ${cm(p.deep)}`; M.set(k, (M.get(k) || 0) + 1); } return M; };
 const BUILD = {
+  boxes(g, i) {
+    const p = packed(i), kraft = mat('#b98a54'), o = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), [kraft, kraft, kraft, kraft, mat(i.color), kraft], p.L.length), M = new T.Matrix4(), c = new T.Color(), e = [], f = .004;
+    p.L.forEach((b, k) => { const z = i.d / 2 - b.s, w = b.w / 2 - f, y0 = b.y + f, y1 = b.y + b.h - f; M.makeScale(b.w - f * 2, b.h - f * 2, p.deep); M.setPosition(b.x, b.y + b.h / 2, z - p.deep / 2); o.setMatrixAt(k, M); o.setColorAt(k, c.setScalar(show ? .94 + b.t * .1 : .8 + b.t * .28)); const q = [[b.x - w, y0], [b.x + w, y0], [b.x + w, y1], [b.x - w, y1]]; q.forEach((a, n) => e.push(...a, z + .002, ...q[(n + 1) % 4], z + .002)); });
+    o.castShadow = o.receiveShadow = true; g.add(noPick(o)); if (!show) g.add(segs(e, 0x4f3416, {transparent: true, opacity: .6}));
+    const low = i.h - Math.min(i.crest, i.h * .8); cube(g, i.w, low, .04, 0, 0, -i.d / 2 + .02, mat('#5d4427')); proxy(g, i);
+  },
   person(g, i) { const o = new T.Mesh(HUMAN, mat(i.color, {emissive: i.color, emissiveIntensity: show ? .6 : .25})); o.castShadow = true; g.add(o); },
   crowd(g, i) {
     const nx = Math.max(1, Math.round(Math.sqrt(i.n * i.w / i.d))), nz = Math.ceil(i.n / nx), o = new T.InstancedMesh(HUMAN, mat(i.color), i.n), M = new T.Matrix4(), at = [], rnd = k => { const s = Math.sin(k * 127.1) * 43758.5; return s - Math.floor(s) - .5; };
@@ -156,7 +193,8 @@ const BUILD = {
   projector(g, i) {
     cube(g, i.w, i.h, i.d, 0, 0, 0, mat('#e8e8e4')); const o = new T.Vector3(0, i.h / 2, i.d / 2), f = aim(i), up = new T.Vector3(0, f.z, -f.y), W = i.dist / i.ratio, H = W * 9 / 16, c = o.clone().addScaledVector(f, i.dist);
     const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => c.clone().add(new T.Vector3(a * W / 2, 0, 0)).addScaledVector(up, b * H / 2)), p = [];
-    q.forEach((a, k) => p.push(...o.toArray(), ...a.toArray(), ...a.toArray(), ...q[(k + 1) % 4].toArray())); g.add(segs(p, show ? 0xffffff : 0x1c5fb8));
+    q.forEach((a, k) => p.push(...o.toArray(), ...a.toArray(), ...a.toArray(), ...q[(k + 1) % 4].toArray())); const onWall = target(i); g.add(segs(p, show ? 0xffffff : 0x1c5fb8, {transparent: true, opacity: show && shown !== 'off' ? .1 : onWall ? .3 : 1}));
+    if (onWall || (show && shown !== 'off')) return;
     const G = new T.BufferGeometry().setFromPoints([q[0], q[1], q[2], q[0], q[2], q[3]]); g.add(noPick(new T.Mesh(G, new T.MeshBasicMaterial({color: i.color, transparent: true, opacity: .3, side: T.DoubleSide, depthWrite: false}))));
   },
   ring(g, i) {
@@ -203,10 +241,48 @@ const buildRoom = () => {
   for (let y = 0; y <= h; y++) p.push(-w / 2, y, e, w / 2, y, e);
   roomG.add(segs(p, ln)); roomG.add(segs([0, e * 2, 0, 0, e * 2, d], show ? 0x7a7a74 : dark ? 0x9a9a94 : 0x7d7d77));
   const b = new T.EdgesGeometry(new T.BoxGeometry(w, h, d).translate(0, h / 2, d / 2)); roomG.add(noPick(new T.LineSegments(b, new T.LineBasicMaterial({color: show ? 0x55554f : 0x8a8a84}))));
-  amb.intensity = show ? .28 : .78; sun.intensity = show ? .12 : .42;
+  amb.intensity = show ? .28 : .78; sun.intensity = show ? .12 : .42; beamKey = '';
   const R = Math.max(w, d) * .75; sun.position.set(w * .35, h + R, d * .9); sun.target.position.set(0, 0, d / 2);
   Object.assign(sun.shadow.camera, {left: -R, right: R, top: R, bottom: -R, near: .1, far: R * 4}); sun.shadow.camera.updateProjectionMatrix(); draw();
 };
+
+/* ---------- projection: each projector is a light that throws a picture, so box edges cast true shadows ---------- */
+const beams = []; let beamKey = '';
+const facing = i => { const a = i.r * Math.PI / 180, dir = aim(i).clone().applyAxisAngle(new T.Vector3(0, 1, 0), a); return {o: local(i, 0, i.h / 2, i.d / 2 + .03), dir: dir.normalize()}; };
+const target = i => { // the wall whose front this projector is aimed at
+  const {o, dir} = facing(i), hit = o.clone().addScaledVector(dir, i.dist); let best = 1.5, by = null;
+  for (const j of S.items) if (!j.hidden && ['boxes', 'screen', 'block'].includes(j.type)) { const n = new T.Vector3(Math.sin(j.r * Math.PI / 180), 0, Math.cos(j.r * Math.PI / 180)), l = local(j, 0, j.h / 2, j.d / 2).distanceTo(hit); if (l < best && n.dot(dir) < -.2) { best = l; by = j; } }
+  return by; };
+const throwAll = () => {
+  const P = show && shown !== 'off' ? S.items.filter(i => i.type === 'projector' && !i.hidden).slice(0, 6) : [], key = shown + show + JSON.stringify(P.length ? S.items.filter(i => ['projector', 'boxes', 'screen', 'block'].includes(i.type)).map(i => [i.type, i.x, i.y, i.z, i.w, i.h, i.d, i.r, i.ratio, i.dist, i.tilt, i.relief, i.hidden, i.g]) : 0);
+  if (key === beamKey) return; beamKey = key; amb.intensity = show ? (P.length ? .13 : .28) : .78;
+  while (beams.length < P.length) { const c = el('canvas', {width: 1024, height: 1024}), l = new T.SpotLight(0xffffff, 2.4, 0, .5, 0, 0); l.map = new T.CanvasTexture(c); l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.bias = -.0004; l.shadow.camera.near = .3; l.shadow.camera.far = 60; beams.push({c, l}); scene.add(l, l.target); }
+  beams.forEach((b, k) => { b.l.visible = k < P.length; if (b.l.visible) paintBeam(b, P[k]); });
+};
+const paintBeam = ({c, l}, i) => {
+  const {o, dir} = facing(i), W = i.dist / i.ratio, H = W * 9 / 16, R = Math.hypot(W, H) / 2, N = 1024, x = c.getContext('2d'), j = target(i), C = new T.PerspectiveCamera(Math.atan(R / i.dist) * 360 / Math.PI, 1, .3, 60), v = new T.Vector3();
+  l.position.copy(o); l.target.position.copy(o).addScaledVector(dir, i.dist); l.angle = Math.atan(R / i.dist); C.position.copy(o); C.lookAt(l.target.position); C.updateMatrixWorld(); l.updateMatrixWorld(); l.target.updateMatrixWorld();
+  // the picture is drawn in wall metres (u along the wall, y up) and bent to fit, the way mapping software does it
+  const set = j ? S.items.filter(q => q.g && q.g === j.g && q.type === j.type) : [], n = set.length || 1, k = Math.max(0, set.indexOf(j)), w = j ? j.w : W, h = j ? j.h : H, u0 = (k - (n - 1) / 2) * w, right = new T.Vector3().crossVectors(dir, new T.Vector3(0, 1, 0)).normalize(), up = new T.Vector3().crossVectors(right, dir), mid = l.target.position, back = j?.type === 'boxes' ? packed(j).rel / 2 : 0;
+  const at = (u, y) => { if (j) v.copy(local(j, u - u0, y, j.d / 2 - back)); else v.copy(mid).addScaledVector(right, u).addScaledVector(up, y - H / 2); v.project(C); return [(v.x + 1) / 2 * N, (1 - v.y) / 2 * N]; };
+  const poly = (pts, fill) => { x.beginPath(); pts.forEach((p, q) => x[q ? 'lineTo' : 'moveTo'](...at(...p))); x.closePath(); x.fillStyle = fill; x.fill(); }, bar = (a, b, c, d, t, f) => { const L = Math.hypot(c - a, d - b) || 1, p = (d - b) / L * t / 2, q = (c - a) / L * t / 2; poly([[a - p, b + q], [c - p, d + q], [c + p, d - q], [a + p, b - q]], f); };
+  x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000'; x.fillRect(0, 0, N, N); x.save(); x.beginPath(); x.rect(N / 2 * (1 - W / 2 / R), N / 2 * (1 - H / 2 / R), N / 2 * W / R, N / 2 * H / R); x.clip();
+  x.beginPath(); [[u0 - w / 2, 0], [u0 + w / 2, 0], [u0 + w / 2, h], [u0 - w / 2, h]].forEach((p, q) => x[q ? 'lineTo' : 'moveTo'](...at(...p))); x.clip();
+  const U = n * w / 2, m0 = h / 2;
+  if (shown === 'grid') {
+    poly([[u0 - w / 2, 0], [u0 + w / 2, 0], [u0 + w / 2, h], [u0 - w / 2, h]], '#1d1d1d'); for (let a = -Math.floor(U / .5); a <= U / .5; a++) bar(a * .5, 0, a * .5, h, a % 2 ? .02 : .035, '#fff'); for (let b = 0; b <= h / .5 + .01; b++) bar(-U, b * .5, U, b * .5, b % 2 ? .02 : .035, '#fff');
+    for (const s of [-1, 1]) bar(u0 - w / 2, m0 + s * h / 2, u0 + w / 2, m0 - s * h / 2, .03, '#e33'); const r = h * .36; for (let q = 0; q < 72; q++) { const a = q * Math.PI / 36, b = (q + 1.1) * Math.PI / 36; bar(u0 + r * Math.cos(a), m0 + r * Math.sin(a), u0 + r * Math.cos(b), m0 + r * Math.sin(b), .05, '#e33'); }
+    const [ax, ay] = at(u0, m0), [bx, by] = at(u0 + .1, m0), [dx, dy] = at(u0, m0 + .1); x.setTransform((bx - ax) / 10, (by - ay) / 10, (ax - dx) / 10, (ay - dy) / 10, ax, ay); x.fillStyle = '#fff'; x.font = '700 80px "Hanken Grotesk",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(k + 1), 0, 4);
+  } else { // red and white tunnel lines racing to one point behind the DJ, continuous across all the walls
+    poly([[u0 - w / 2, 0], [u0 + w / 2, 0], [u0 + w / 2, h], [u0 - w / 2, h]], '#160203');
+    for (let q = 0; q < 40; q++) { const a = (q + .5) * Math.PI / 20, c = Math.cos(a), d = Math.sin(a), D = U * 1.5, t = q % 4 === 1 ? .012 : .022; poly([[c * .25, m0 + d * .25], [D * Math.cos(a - t), m0 + D * Math.sin(a - t)], [D * Math.cos(a + t), m0 + D * Math.sin(a + t)]], q % 4 === 1 ? '#fff' : '#f01822'); }
+    for (let a = .34, q = 0; a < U * 1.1; a *= 1.42, q++) { const b = a * .62, t = a * .07, f = q % 3 === 2 ? '#fff' : '#f01822'; bar(-a, m0 - b, a, m0 - b, t, f); bar(-a, m0 + b, a, m0 + b, t, f); bar(-a, m0 - b, -a, m0 + b, t, f); bar(a, m0 - b, a, m0 + b, t, f); }
+  }
+  x.restore(); l.map.needsUpdate = true;
+};
+const hidden = j => { // widest strip of picture lost beside a box edge, from the projector aimed at this wall
+  const P = S.items.filter(i => i.type === 'projector' && !i.hidden && target(i) === j); if (!P.length) return null; let worst = 0; const rel = packed(j).rel, a = j.r * Math.PI / 180, n = new T.Vector3(Math.sin(a), 0, Math.cos(a)), r = new T.Vector3(Math.cos(a), 0, -Math.sin(a));
+  for (const i of P) { const {o} = facing(i); for (const s of [-1, 1]) for (const y of [0, j.h]) { const q = o.clone().sub(local(j, s * j.w / 2, y, j.d / 2)), z = Math.max(.05, q.dot(n)); worst = Math.max(worst, rel * Math.abs(q.dot(r)) / z, rel * Math.abs(q.y) / z); } } return {worst, name: P[0].name}; };
 
 /* ---------- views ---------- */
 const VIEWS = [['3d', '3D'], ['front', 'Front'], ['side', 'Side'], ['plan', 'Plan'], ['eye', 'Audience view']];
@@ -219,7 +295,7 @@ const watcher = () => S.items.find(i => i.type === 'person' && !i.hidden && i.y 
 // audience view: where the viewer stands. Every spot is a 1.6 m guest's eyes, 1.5 m up
 const SPOTS = [['front', 'Front row'], ['mid', 'Middle'], ['back', 'Back'], ['left', 'Left side'], ['right', 'Right side'], ['me', 'Yellow person']];
 let eye = {spot: 'mid', x: 0, y: 0, z: 0};
-const lip = () => Math.max(0, ...S.items.filter(i => !i.hidden && i.y < 1.5 && ['led', 'tower', 'deck', 'stairs', 'booth', 'speaker', 'screen', 'block'].includes(i.type)).map(i => edges(i).z1).filter(z => z < S.room.d * .6)); // front edge of the stage
+const lip = () => Math.max(0, ...S.items.filter(i => !i.hidden && i.y < 1.5 && ['led', 'tower', 'deck', 'stairs', 'booth', 'speaker', 'screen', 'block', 'boxes'].includes(i.type)).map(i => edges(i).z1).filter(z => z < S.room.d * .6)); // front edge of the stage
 const stand = k => {
   const {w, d} = S.room, f = Math.min(lip() + 1.2, d - 1), b = d - 1, c = (f + b) / 2, side = Math.max(0, w / 2 - 1), q = k === 'me' && watcher();
   eye = {spot: q || k !== 'me' ? k : 'mid', ...(q ? {x: q.x, y: q.y, z: q.z} : {x: k === 'left' ? -side : k === 'right' ? side : 0, y: 0, z: k === 'front' ? f : k === 'back' ? b : c})};
@@ -290,7 +366,7 @@ const mark = () => {
 };
 const tmp = new T.Vector3();
 const paint = () => {
-  requestAnimationFrame(paint); if (!dirty || !gl) return; dirty = false; const w = box.clientWidth, h = box.clientHeight;
+  requestAnimationFrame(paint); if (!dirty || !gl) return; dirty = false; throwAll(); const w = box.clientWidth, h = box.clientHeight;
   for (const g of grips) g.scale.setScalar(cam === ortho ? (ortho.top - ortho.bottom) / ortho.zoom / h * 7 : cam.position.distanceTo(g.position) * .0095 * Math.max(.7, 600 / h));
   gl.render(scene, cam);
   for (const [e, p, c] of tags) { tmp.copy(p).project(cam); const off = tmp.z > 1; e.style.display = off ? 'none' : ''; e.style.transform = `translate(${((tmp.x + 1) / 2 * w).toFixed(1)}px,${((1 - tmp.y) / 2 * h).toFixed(1)}px) translate(${c === 'z' ? '-100%' : c === 'turn' || c === 'scale' ? '0' : '-50%'},${c === 'who' ? '-125%' : '-50%'}) translate(${c === 'z' ? -20 : c === 'turn' ? 22 : c === 'scale' ? 30 : 0}px,${c === 'x' ? 26 : 0}px)`; }
@@ -379,7 +455,8 @@ const field = (id, text, val, set, o = {}) => {
 const sync = () => { document.querySelectorAll('#edit input').forEach(n => n.sync?.()); facts(); };
 const facts = () => {
   const i = cur(), p = $('facts'); if (!i || !p) return; const top = i.y + i.h, out = [`Top edge ${m(top)} off the floor, ${(top / PERSON).toFixed(1)} times the 1.6 m person.`];
-  if (SCREENS[i.type]) { const c = cabs(i); out.push(`About ${c.n} half-metre LED cabinets, ${c.px} × ${c.py} pixels${i.type === 'tower' ? ' across its full outline' : ''}.`); } if (i.type === 'projector') { const W = i.dist / i.ratio; out.push(`Throws an image ${m(W)} wide and ${m(W * 9 / 16)} high (16:9).`); } if (i.type === 'crowd') out.push(`${(i.w * i.d / i.n).toFixed(1)} m² each in this area.`); if (i.type === 'person') out.push('Height is fixed at 1.60 m, so it always stays a true reference.');
+  if (SCREENS[i.type]) { const c = cabs(i); out.push(`About ${c.n} half-metre LED cabinets, ${c.px} × ${c.py} pixels${i.type === 'tower' ? ' across its full outline' : ''}.`); } if (i.type === 'projector') { const W = i.dist / i.ratio; out.push(`Throws an image ${m(W)} wide and ${m(W * 9 / 16)} high (16:9).`); } if (i.type === 'boxes') { const p = packed(i), H = hidden(i); out.push(`${p.L.length} closed boxes in ${sizes(i).size} sizes. Fronts sit within ${cm(p.rel)} cm of each other.`); if (H) out.push(`With ${H.name}, a box edge hides at most ${cm(H.worst)} cm of picture beside it.${H.worst > .1 ? ' That is enough to break up the picture: lower the depth range.' : ''}`); }
+  if (i.type === 'projector') { const j = target(i); if (j) out.push(`Aimed at ${j.name}.`); } if (i.type === 'crowd') out.push(`${(i.w * i.d / i.n).toFixed(1)} m² each in this area.`); if (i.type === 'person') out.push('Height is fixed at 1.60 m, so it always stays a true reference.');
   const k0 = row(i).length; if (k0) out.push(solo ? `One of ${k0 + 1} in a row. Moving, turning and resizing affects this one only.` : `One of ${k0 + 1} in a row. Moving, turning and resizing affects the whole row.`);
   p.textContent = out.join(' ');
   // the selected item beside the person, at one scale
@@ -406,7 +483,7 @@ const editor = () => {
     E.replaceChildren(el('h2', {id: 'count', textContent: `${P.length} items selected`}), el('p', {className: 'note', textContent: P.slice(0, 8).map(j => j.name).join(', ') + (P.length > 8 ? ` and ${P.length - 8} more` : '')}), el('div', {className: 'acts'}, more(), b('Clear selection', () => { several(false); choose(null); }, {id: 'b-clear'})),
       el('h2', {textContent: 'Move and turn together'}), ...pad(), el('p', {className: 'note', textContent: 'When turning or resizing:'}), el('div', {className: 'grid two'}, how('As one group', false, 'b-grp'), how('Each on its spot', true, 'b-own')),
       el('h2', {textContent: 'Resize together'}), ...zoom(), el('p', {className: 'note', textContent: 'Or give them all the same size, in metres:' }), dims(), ...(P.some(j => TYPES[j.type].fixed) ? [el('p', {className: 'note', textContent: 'The 1.6 m person moves with the rest but keeps its size.'})] : []),
-      el('div', {className: 'acts'}, b('Centre them', centre), b('Copy', copy, {id: 'b-copy'}), b('Mirror copy', mirror), b('Delete', del, {id: 'b-del'}))); return;
+      el('div', {className: 'acts'}, b('Centre them', centre), b('Copy', copy, {id: 'b-copy'}), ...(P.some(j => j.type === 'block') ? [b('Make them cardboard', card, {id: 'b-card'})] : []), b('Mirror copy', mirror), b('Delete', del, {id: 'b-del'}))); return;
   }
   const t = TYPES[i.type], live = f => v => { f(v); build(i); mark(); facts(); }, shift = f => live(v => { const {x, y, z} = i; f(v); carry(i, x, y, z); });
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.id = 'scale'; svg.setAttribute('viewBox', '0 0 264 120'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Selected item beside the 1.6 m person, at the same scale');
@@ -418,7 +495,7 @@ const editor = () => {
       field('f-y', 'Height off floor', () => r2(i.y), shift(v => i.y = v), {min: 0, max: 60, off: L}), field('f-r', 'Turn (°)', () => i.r, live(v => { spin(pose(i), v - i.r); i.r = v; }), {min: -360, max: 360, step: 5, off: L}),
       ...(t.extra || []).map(([k, x, a, z, s]) => field('f-' + k, x, () => i[k], live(v => i[k] = s === 1 && k === 'n' ? Math.round(v) : v), {min: a, max: z, step: s, off: L})),
       ...(i.type === 'person' ? [] : [field('f-color', 'Colour', () => i.color, live(v => i.color = v), {type: 'color', off: L})])),
-    el('div', {className: 'acts'}, b('Centre it', centre, {disabled: L}), b('Rest on what’s below', () => tweak(rest), {disabled: L}), b('Copy', copy), b('Mirror copy', mirror), more(), b(L ? 'Unlock' : 'Lock', () => { i.locked = !L; mark(); editor(); commit(); }), ...(row(i).length ? [b('Split the row', () => { const g = i.g; for (const j of S.items) if (j.g === g) delete j.g; editor(); commit(); })] : []), b('Delete', del, {disabled: L})));
+    el('div', {className: 'acts'}, b('Centre it', centre, {disabled: L}), b('Rest on what’s below', () => tweak(rest), {disabled: L}), b('Copy', copy), b('Mirror copy', mirror), more(), ...(i.type === 'block' ? [b('Make it cardboard', card, {id: 'b-card', disabled: L})] : []), b(L ? 'Unlock' : 'Lock', () => { i.locked = !L; mark(); editor(); commit(); }), ...(row(i).length ? [b('Split the row', () => { const g = i.g; for (const j of S.items) if (j.g === g) delete j.g; editor(); commit(); })] : []), b('Delete', del, {disabled: L})));
   facts();
 };
 const list = () => $('list').replaceChildren(...S.items.map(i => { const n = el('button', {className: 'n', textContent: i.name, title: i.name, onclick: e => { many || e.shiftKey || e.metaKey || e.ctrlKey ? toggle(i.id) : choose(i.id); document.querySelector(`#list [data-id="${i.id}"]`)?.focus({preventScroll: true}); }}); n.dataset.id = i.id; n.setAttribute('aria-pressed', i.id === sel || also.has(i.id));
@@ -443,6 +520,9 @@ const slide = (k, d) => tweak(i => { // x is left and right, y up and down, z ba
 const centre = () => tweak(i => { const a = [i, ...mates(i)].map(edges); i.x = r2(i.x - (Math.min(...a.map(e => e.x0)) + Math.max(...a.map(e => e.x1))) / 2); });
 const tweak = f => { const i = cur(); if (!i || i.locked) return; const {x, y, z} = i; f(i); carry(i, x, y, z); build(i); mark(); sync(); commit(); };
 const rest = i => { const a = edges(i); let y = 0; for (const j of S.items) if (j !== i && !tied(i, j) && !j.hidden && !['person', 'crowd', 'canopy', 'light', 'projector'].includes(j.type)) { const b = edges(j), e = .01; if (a.x0 < b.x1 - e && a.x1 > b.x0 + e && a.z0 < b.z1 - e && a.z1 > b.z0 + e && b.y1 <= i.y + i.h / 2 + e) y = Math.max(y, b.y1); } i.y = r2(y); };
+const card = () => { // plain blocks become walls of boxes; the front face stays where it was
+  const i = cur(); if (!i) return; for (const j of [i, ...mates(i)]) if (j.type === 'block' && !j.locked) { const a = j.r * Math.PI / 180, t = TYPES.boxes, d = Math.min(j.d, t.d), b = (j.d - d) / 2; for (const e of t.extra) j[e[0]] = e[5]; Object.assign(j, {type: 'boxes', color: t.color, x: r4(j.x + b * Math.sin(a)), z: r4(j.z + b * Math.cos(a)), d, seed: 1 + S.items.indexOf(j) * 11 % 999}); build(j); }
+  chosen(); commit(); };
 const insert = i => { S.items.push(i); build(i); choose(i.id); commit(); };
 const twin = f => { const n = picked().map(i => ({...i, g: undefined, id: 'i' + seq++, locked: false, ...f(i)})); S.items.push(...n); n.forEach(build); choose(n[0].id); also = new Set(n.slice(1).map(i => i.id)); chosen(); commit(); };
 const copy = () => { const i = cur(); if (!i) return; if (also.size) return twin(j => ({x: r4(j.x + .5), z: r4(j.z + .5)})); twin(() => ({x: r2(i.x + (i.x + i.w * 1.5 > S.room.w / 2 ? -1 : 1) * Math.max(.5, Math.min(i.w, S.room.w / 4)))})); };
@@ -479,13 +559,14 @@ const save = async () => {
 };
 const read = async f => { if (!f) return; if (f.size > 5e6) return toast('That file is too big to be a stage design.'); try { const s = clean(JSON.parse(await f.text())), note = `Opened ${f.name}. Undo brings back the last design.`; swap(s, note); saved = now; store(); chrome(); } catch { toast(`${f.name} isn’t a stage design file, so nothing changed.`); } };
 const picture = async () => {
-  const s = sel; sel = null; mark(); const w = box.clientWidth, h = box.clientHeight; dirty = true; gl.setPixelRatio(Math.max(2, devicePixelRatio)); gl.render(scene, cam); const c = el('canvas', {width: gl.domElement.width, height: gl.domElement.height}), x = c.getContext('2d'), k = c.width / w; x.drawImage(gl.domElement, 0, 0); x.scale(k, k);
+  const s = sel; sel = null; mark(); const w = box.clientWidth, h = box.clientHeight; dirty = true; throwAll(); gl.setPixelRatio(Math.max(2, devicePixelRatio)); gl.render(scene, cam); const c = el('canvas', {width: gl.domElement.width, height: gl.domElement.height}), x = c.getContext('2d'), k = c.width / w; x.drawImage(gl.domElement, 0, 0); x.scale(k, k);
   x.font = '600 13px "Hanken Grotesk",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; for (const [, p, c] of tags) { if (c !== 'who') continue; tmp.copy(p).project(cam); if (tmp.z > 1) continue; const X = (tmp.x + 1) / 2 * w, Y = (1 - tmp.y) / 2 * h - 16; x.fillStyle = '#ffe600'; x.fillRect(X - 23, Y - 10, 46, 20); x.fillStyle = '#151514'; x.fillText('1.6 m', X, Y + 1); }
   gl.setPixelRatio(Math.min(2, devicePixelRatio)); sel = s; mark(); const r = await give(slug() + '-' + (view === 'eye' ? 'audience' : view) + '.png', await new Promise(r => c.toBlob(r, 'image/png'))); toast(r === 'ok' ? 'Picture of this view saved.' : 'The picture wasn’t saved.');
 };
 const kit = () => {
   const G = new Map(); for (const i of S.items) if (!i.hidden && !['person', 'crowd', 'pillar'].includes(i.type)) { const n = SCREENS[i.type] ? `${cabs(i).n} cabinets, ${cabs(i).px} × ${cabs(i).py} px` : i.type === 'projector' ? `Throw ratio ${i.ratio}, image ${m(i.dist / i.ratio)} wide` : '', k = [TYPES[i.type].label, r2(i.w), r2(i.h), r2(i.d), n].join('|'), g = G.get(k) || {q: 0, t: TYPES[i.type].label, s: `${r2(i.w)} × ${r2(i.h)} × ${r2(i.d)}`, n, a: []}; g.q++; g.a.push(i.name); G.set(k, g); }
-  const rows = [...G.values()].map(g => [g.q, g.t, g.s, g.n, [...new Set(g.a)].join(', ')]), H = ['Qty', 'Item', 'Width × height × depth (m)', 'Each', 'Used for'], tsv = [H, ...rows].map(r => r.join('\t')).join('\n');
+  const B = new Map(); for (const i of S.items) if (!i.hidden && i.type === 'boxes') for (const [k, q] of sizes(i)) { const b = B.get(k) || {q: 0, a: new Set()}; b.q += q; b.a.add(i.name); B.set(k, b); }
+  const rows = [...G.values()].map(g => [g.q, g.t, g.s, g.n, [...new Set(g.a)].join(', ')]).concat([...B].sort((a, b) => b[1].q - a[1].q).map(([k, b]) => [b.q, 'Cardboard box', k.split(' × ').map(v => v / 100).join(' × '), 'Closed, plain side out', [...b.a].join(', ')])), H = ['Qty', 'Item', 'Width × height × depth (m)', 'Each', 'Used for'], tsv = [H, ...rows].map(r => r.join('\t')).join('\n');
   const tr = (r, t) => el('tr', {}, ...r.map(c => el(t, {textContent: c}))), area = el('textarea', {value: tsv, readOnly: true, hidden: true});
   dialog('Kit list', rows.length ? [el('p', {className: 'note', textContent: 'Everything showing in the design. Hidden items, people and venue pillars are left out.'}), el('div', {className: 'scroll'}, el('table', {}, el('thead', {}, tr(H, 'th')), el('tbody', {}, ...rows.map(r => tr(r, 'td'))))), area] : [el('p', {textContent: 'Nothing on the stage yet. Add something first.'})], rows.length ? [el('button', {className: 'main', textContent: 'Copy for a spreadsheet', onclick: () => { area.hidden = false; copyText(tsv, area); }})] : []);
 };
@@ -497,7 +578,8 @@ const start = hot => {
   for (const [k, t] of VIEWS) { const b = el('button', {textContent: t, onclick: () => go(k)}); b.dataset.v = k; $('views').append(b); }
   for (const [k, t] of SPOTS) { const b = el('button', {textContent: t, onclick: () => { if (k === 'me' && !watcher()) return toast('There’s no yellow person showing. Add one first.'); stand(k); ctl.update(); pov(); }}); b.dataset.s = k; $('povs').append(b); }
   $('povs').append(el('button', {textContent: 'Step closer', onclick: () => walk(.5, 0)}), el('button', {textContent: 'Step back', onclick: () => walk(-.5, 0)}), el('button', {id: 'crowdb', textContent: 'Crowd', onclick: crowdOn}));
-  const sl = el('button', {id: 'showl', textContent: 'Show lighting', onclick: () => { show = !show; sl.setAttribute('aria-pressed', show); S.items.forEach(build); buildRoom(); mark(); }}); sl.setAttribute('aria-pressed', false); $('views').append(sl);
+  const sl = el('button', {id: 'showl', textContent: 'Show lighting', onclick: () => { show = !show; sl.setAttribute('aria-pressed', show); $('casts').hidden = !show; S.items.forEach(build); buildRoom(); mark(); }}); sl.setAttribute('aria-pressed', false); $('views').append(sl);
+  $('casts').append(...[['tunnel', 'Tunnel'], ['grid', 'Test grid'], ['off', 'No picture']].map(([k, t]) => { const b = el('button', {textContent: t, onclick: () => { shown = k; for (const q of $('casts').children) q.setAttribute('aria-pressed', q === b); S.items.filter(i => i.type === 'projector').forEach(build); draw(); }}); b.setAttribute('aria-pressed', k === shown); return b; }));
   let old = null; try { old = JSON.parse(localStorage.getItem(KEY)); } catch {}
   try { const d = hot?.d || old?.d; if (d) { S = clean(JSON.parse(d)); saved = (hot?.d ? hot : old).saved ?? null; const o = hot?.d ? hot : old; solo = !o.whole; by = {m: num(o.by?.m, .01, 20, .5), a: num(o.by?.a, 1, 180, 15), s: num(o.by?.s, 1, 100, 10)}; } } catch { S = portal(); }
   now = pack();
@@ -512,7 +594,7 @@ const start = hot => {
   $('name').oninput = e => { S.name = e.target.value || 'Stage'; }; $('name').onchange = () => { commit(); $('name').value = S.name; };
   $('many').onclick = () => several(!many); $('all').onclick = everything;
   $('undo').onclick = () => step(past, future); $('redo').onclick = () => step(future, past); $('save').onclick = save; $('open').onclick = () => $('file').click(); $('file').onchange = e => { read(e.target.files[0]); e.target.value = ''; }; $('pic').onclick = () => gl && picture(); $('kit').onclick = kit;
-  $('new').onclick = () => { const b = (t, f, c = '') => el('button', {textContent: t, className: c, onclick: () => { $('dlg').close(); saved = null; swap(f(), 'New design started. Undo brings back the last one.'); }}); dialog('Start a new design', [el('p', {textContent: 'Your current design is replaced. Save it to a file first if you want to keep it.'})], [b('Portal stage layout', portal, 'main'), b('Empty room', blank)]); };
+  $('new').onclick = () => { const b = (t, f, c = '') => el('button', {textContent: t, className: c, onclick: () => { $('dlg').close(); saved = null; swap(f(), 'New design started. Undo brings back the last one.'); }}); dialog('Start a new design', [el('p', {textContent: 'Your current design is replaced. Save it to a file first if you want to keep it.'})], [b('Cardboard stage', cardboard, 'main'), b('Portal stage layout', portal), b('Empty room', blank)]); };
   for (const b of $('tabs').children) b.onclick = () => tab(b.dataset.t);
   addEventListener('dragover', e => { e.preventDefault(); box.classList.add('drop'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) box.classList.remove('drop'); }); addEventListener('drop', e => { e.preventDefault(); box.classList.remove('drop'); read(e.dataTransfer.files[0]); });
   addEventListener('keydown', e => {

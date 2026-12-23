@@ -24,6 +24,10 @@ A 3D planner for the Portal stage. Everything is in metres, and a yellow 1.6 m p
 | See it as the audience | **Audience view**: pick Front row, Middle, Back, a side, or the yellow person. Drag to look, arrow keys to walk, **Crowd** fills the room |
 | Match left and right | **Mirror copy** |
 | Build a block wall | **Row of 4 blocks** adds four 4 × 2.6 m blocks edge to edge. Pick **1**, **2**, **3** or **4** to move and turn one block, or **Whole row** for all of them |
+| Start from the cardboard stage | **New**, then **Cardboard stage**: four 4 × 2.6 m walls of boxes, four projectors, DJ booth and canopy |
+| Turn plain blocks into cardboard | Select them, press **Make it cardboard**. **Depth range** sets how far box fronts differ, **Arrangement no.** reshuffles the boxes |
+| See the projection | **Show lighting**, then **Tunnel** or **Test grid**. Box edges, the DJ and the booth cast true shadows |
+| Order the boxes | **Kit list** counts every box by size |
 | Keep a design | **Save file** makes a `.stage.json` file |
 | Load a design | **Open file**, or drop the file on the page |
 
@@ -33,6 +37,8 @@ The page also remembers the last design in the browser. Treat the saved file as 
 
 - The starting room (16 × 20 × 5 m) and stage sizes are placeholders. Put in the real venue sizes first
 - LED cabinet counts assume 0.5 × 0.5 m cabinets
+- Cardboard burns. Ask the venue about flame-retardant treatment before ordering boxes
+- The projected picture shows position and shadows, not real brightness. Test one wall with the real projector
 - It is a layout tool. It does not check weight, rigging, power or fire exits
 
 ## Files
