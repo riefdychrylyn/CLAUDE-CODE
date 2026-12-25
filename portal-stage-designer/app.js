@@ -80,6 +80,17 @@ const studio = () => { // Evolve Arts dance studio, Singapore. Sizes are estimat
   return {name: 'Evolve Arts dance studio (estimate)', room: {w: W, d: D, h: H}, guests: 30, snap: .1, items};
 };
 
+const caliente = () => { // Caliente Mega Room, Midland House, Singapore: Green room (7 × 11 m) and Yellow room (7 × 8 m) joined. Sizes are the listing's own; doors and fixtures are placed from its photos. The straight 14 m mirror wall is the back wall
+  const W = 14, D = 11, H = 2.7, items = [make('person', {name: '1.6 m person', x: 1, z: 6})];
+  const fx = (name, w, h, d, x, y, z, color, o = {}) => items.push(make('fixture', {name, w, h, d, x, y, z, color, locked: true, ...o}));
+  fx('Lounge next door (not part of the room)', 7, H, 3, -3.5, 0, 9.5, '#bdbdb7');
+  fx('Wall mirrors, Yellow room side', 6.6, 2, .04, -3.5, 0, .02, '#cfd6d9'); fx('Wall mirrors, Green room side', 6.6, 2, .04, 3.5, 0, .02, '#cfd6d9'); fx('Pier between the mirrors', .35, H, .35, 0, 0, .175, '#e9e7e1');
+  fx('Folding wall, stacked open', .9, 2.6, 1, 0, 0, 7.5, '#b9ad6e'); fx('Folding wall track (wall is open)', .1, .02, 6.65, 0, 0, 3.675, '#8d8d88');
+  fx('Windows', 10, 1.2, .06, W / 2 - .03, .9, 5.5, '#b9767a', {r: 90});
+  fx('Door, Green room', .95, 2.1, .06, 4.5, 0, D - .03, '#7a2530'); fx('Door, Yellow room', .95, 2.1, .06, -3.75, 0, 8 - .03, '#7a2530');
+  return {name: 'Caliente Mega Room (from the listing)', room: {w: W, d: D, h: H}, guests: 50, snap: .1, items};
+};
+
 /* ---------- reading a saved design ---------- */
 const num = (v, a, b, def) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : def;
 const clean = s => {
@@ -349,7 +360,7 @@ const go = v => {
   ortho.zoom = 1;
   if (v === 'eye') stand(eye.spot || 'mid');
   else { ctl.target.copy(c); cam.position.copy(c); if (v === 'front') cam.position.z += 100; if (v === 'side') cam.position.x += 100; if (v === 'plan') cam.position.y += 100;
-    if (v === '3d') { const k = Math.max(1, 1.15 / (box.clientWidth / box.clientHeight || 1)); if (d > w * 1.5) { ctl.target.set(0, h * .3, d * .45); cam.position.set(Math.max(w, d * .6) * k, d * .7 * k, d * (.45 + .75 * k)); } else { ctl.target.set(0, h * .4, d * .17); cam.position.set(w * .42 * k, h * 1.12 * k, d * .17 + Math.max(w, d * .7) * .86 * k); } } }
+    if (v === '3d') { const k = Math.max(1, 1.15 / (box.clientWidth / box.clientHeight || 1)); if (d > w * 1.5) { ctl.target.set(0, h * .3, d * .45); cam.position.set(Math.max(w, d * .6) * k, d * .7 * k, d * (.45 + .75 * k)); } else { ctl.target.set(0, h * .4, d * .17); cam.position.set(w * .42 * k, Math.max(h * 1.12, w * .34) * k, d * .17 + Math.max(w, d * .7) * .86 * k); } } }
   sun.castShadow = !flat; S.items.forEach(i => i.type === 'canopy' && build(i)); size(); ctl.update(); for (const b of $('views').children) if (b.dataset.v) b.setAttribute('aria-pressed', b.dataset.v === v);
   pov();
 };
@@ -621,7 +632,7 @@ const start = hot => {
   $('name').oninput = e => { S.name = e.target.value || 'Stage'; }; $('name').onchange = () => { commit(); $('name').value = S.name; };
   $('many').onclick = () => several(!many); $('all').onclick = everything;
   $('undo').onclick = () => step(past, future); $('redo').onclick = () => step(future, past); $('save').onclick = save; $('open').onclick = () => $('file').click(); $('file').onchange = e => { read(e.target.files[0]); e.target.value = ''; }; $('pic').onclick = () => gl && picture(); $('kit').onclick = kit;
-  $('new').onclick = () => { const b = (t, f, c = '') => el('button', {textContent: t, className: c, onclick: () => { $('dlg').close(); saved = null; swap(f(), 'New design started. Undo brings back the last one.'); }}); dialog('Start a new design', [el('p', {textContent: 'Your current design is replaced. Save it to a file first if you want to keep it.'})], [b('Cardboard stage', cardboard, 'main'), b('Portal stage layout', portal), b('Evolve Arts studio', studio), b('Empty room', blank)]); };
+  $('new').onclick = () => { const b = (t, f, c = '') => el('button', {textContent: t, className: c, onclick: () => { $('dlg').close(); saved = null; swap(f(), 'New design started. Undo brings back the last one.'); }}); dialog('Start a new design', [el('p', {textContent: 'Your current design is replaced. Save it to a file first if you want to keep it.'})], [b('Cardboard stage', cardboard, 'main'), b('Portal stage layout', portal), b('Evolve Arts studio', studio), b('Caliente Mega Room', caliente), b('Empty room', blank)]); };
   for (const b of $('tabs').children) b.onclick = () => tab(b.dataset.t);
   addEventListener('dragover', e => { e.preventDefault(); box.classList.add('drop'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) box.classList.remove('drop'); }); addEventListener('drop', e => { e.preventDefault(); box.classList.remove('drop'); read(e.dataTransfer.files[0]); });
   addEventListener('keydown', e => {
