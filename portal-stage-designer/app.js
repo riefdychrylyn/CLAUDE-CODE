@@ -111,17 +111,17 @@ const port37 = () => { // PORT37, 37 Keppel Road #04-01D, Singapore. Sizes are t
   return {name: 'PORT37 (from the venue’s plan)', room: {w: W, d: D, h: H}, guests: 100, snap: .1, items};
 };
 
-const port37stage = () => { // a quarter circle of cardboard in PORT37, from the house LED wall round to the right mezzanine. Unlit boxes to 1.65 m, so guests can stand right against it, then two curved blocks lit from 1.65 to 3.85 m, one projector each. Nobody goes on the mezzanine: the VJ stands on the floor inside a 1 × 1 m tower that carries both projectors
+const port37stage = () => { // a quarter circle of cardboard in PORT37, from the house LED wall round to the right mezzanine. Black boxes, never lit, to 1.65 m, so guests can stand right against it, then two curved blocks lit from 1.65 to 3.85 m, one projector each. Nobody goes on the mezzanine: the VJ stands on the floor inside a 1 × 1 m tower that carries both projectors
   const S37 = port37(), items = S37.items.filter(i => i.type !== 'person'), n4 = v => Math.round(v * 1e4) / 1e4, add = (type, o) => items.push(make(type, o));
   items.find(i => i.type === 'led').color = '#121416'; // the house LED wall is off
   const arm = items.find(i => i.name === 'Folding arm 2'); arm.x = -.3; arm.name = 'Folding arm 2, slid clear of the beam';
   // 3.85 m is the highest picture that still passes under the front rail (3.94 m) with about 15 cm to spare
-  const cx = .8, cz = 4.1, q = 2.7 / (Math.PI / 4), d = .35, low = 1.65, lit = 2.2, floor = 1.45, on = (deg, back) => { const a = deg * Math.PI / 180, s = q + back; return {x: n4(cx + s * Math.sin(a)), z: n4(cz - s * Math.cos(a)), r: -deg}; }; // a point round the curve, this far behind its front
+  const cx = .8, cz = 4.1, q = 2.7 / (Math.PI / 4), d = .35, low = 1.65, lit = 2.2, floor = 1.1, on = (deg, back) => { const a = deg * Math.PI / 180, s = q + back; return {x: n4(cx + s * Math.sin(a)), z: n4(cz - s * Math.cos(a)), r: -deg}; }; // a point round the curve, this far behind its front
   add('person', {name: '1.6 m person', x: 1.9, z: 5.3}); add('person', {name: '1.6 m DJ', ...on(45, .72), y: floor}); add('person', {name: '1.6 m VJ', x: -3.3, z: 5.78, r: 90});
-  [22.5, 67.5].forEach((a, k) => add('boxes', {name: `Lit block ${k + 1}`, ...on(a, d / 2), y: low, w: 2.7, h: lit, d, bend: 45, g: 'cardboard', relief: .1, crest: 0, seed: [7, 23][k], gap: 1.6, gapx: k ? -1.35 : 1.35, gapy: .6}));
-  [22.5, 67.5].forEach((a, k) => add('boxes', {name: `Unlit base ${k + 1}`, ...on(a, d / 2), w: 2.7, h: low, d, bend: 45, g: 'base', relief: .1, crest: 0, seed: [12, 31][k]}));
-  add('deck', {name: 'DJ platform', ...on(45, d + .33), w: 1.3, h: floor, d: .65, color: '#2a2a28'}); add('booth', {name: 'DJ table on the box ledge', ...on(45, .3), y: low + .6, w: 1.4, h: .2, d: .4});
-  const s0 = on(45, .62); add('stairs', {name: 'DJ steps', x: n4(s0.x + .884), z: n4(s0.z + .884), r: 45, w: .5, h: floor, d: 1.2, n: 7});
+  [22.5, 67.5].forEach((a, k) => add('boxes', {name: `Lit block ${k + 1}`, ...on(a, d / 2), y: low, w: 2.7, h: lit, d, bend: 45, g: 'cardboard', relief: .1, crest: 0, seed: [7, 23][k], gap: 1.6, gapx: k ? -1.35 : 1.35, gapy: .2}));
+  [22.5, 67.5].forEach((a, k) => add('boxes', {name: `Black boxes ${k + 1}, not lit`, color: '#1a1a19', ...on(a, d / 2), w: 2.7, h: low, d, bend: 45, g: 'base', relief: .1, crest: 0, seed: [12, 31][k]}));
+  add('deck', {name: 'DJ platform', ...on(45, d + .33), w: 1.3, h: floor, d: .65, color: '#2a2a28'}); add('booth', {name: 'DJ table on the box ledge', ...on(45, .3), y: low + .2, w: 1.4, h: .15, d: .4});
+  const s0 = on(45, .62); add('stairs', {name: 'DJ steps', x: n4(s0.x + .778), z: n4(s0.z + .778), r: 45, w: .5, h: floor, d: .9, n: 6});
   add('booth', {name: 'VJ table', x: -2.95, z: 5.6, w: .7, h: 1, d: .3, r: 90});
   for (const [n, x, z] of [['1', -3.72, 5.08], ['2', -2.82, 5.08], ['3', -3.72, 5.98], ['4', -2.82, 5.98]]) add('truss', {name: `Tower leg ${n}`, x, z, w: .1, h: 3.15, d: .1});
   for (const [n, z] of [['front', 5.08], ['back', 5.98]]) add('truss', {name: `Tower top, ${n}`, x: -3.27, z, y: 3.15, w: 1, h: .1, d: .1});
@@ -222,10 +222,10 @@ const packed = i => {
 const cm = v => Math.round(v * 100), sizes = i => { const p = packed(i), M = new Map(); for (const b of p.L) { const k = `${cm(b.w)} × ${cm(b.h)} × ${cm(p.deep)}`; M.set(k, (M.get(k) || 0) + 1); } return M; };
 const BUILD = {
   boxes(g, i) {
-    const p = packed(i), kraft = mat('#b98a54'), o = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), [kraft, kraft, kraft, kraft, mat(i.color), kraft], p.L.length), M = new T.Matrix4(), c = new T.Color(), e = [], f = .004;
+    const own = i.color.toLowerCase() !== TYPES.boxes.color, tint = k => mat(new T.Color(i.color).multiplyScalar(k)), rear = own ? tint(.6) : mat('#5d4427'), dark = new T.Color(i.color).getHSL({}).l < .2, p = packed(i), kraft = own ? tint(.92) : mat('#b98a54'), o = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), [kraft, kraft, kraft, kraft, mat(i.color), kraft], p.L.length), M = new T.Matrix4(), c = new T.Color(), e = [], f = .004;
     p.L.forEach((b, k) => { const z = i.d / 2 - b.s, w = b.w / 2 - f, y0 = b.y + f, y1 = b.y + b.h - f; const at = curl(i, b.x, z), turn = (x, z) => [at.x + x * Math.cos(at.a) + z * Math.sin(at.a), at.z - x * Math.sin(at.a) + z * Math.cos(at.a)], [mx, mz] = turn(0, -p.deep / 2); M.makeRotationY(at.a).scale(new T.Vector3(b.w - f * 2, b.h - f * 2, p.deep)); M.setPosition(mx, b.y + b.h / 2, mz); o.setMatrixAt(k, M); o.setColorAt(k, c.setScalar(show ? .94 + b.t * .1 : .8 + b.t * .28)); const q = [[-w, y0], [w, y0], [w, y1], [-w, y1]].map(([x, y]) => { const [X, Z] = turn(x, .002); return [X, y, Z]; }); q.forEach((a, n) => e.push(...a, ...q[(n + 1) % 4])); });
-    o.castShadow = o.receiveShadow = true; g.add(o); if (!show) g.add(segs(e, 0x4f3416, {transparent: true, opacity: .6}));
-    const low = i.h - Math.min(i.crest, i.h * .8); const H = opening(i), back = (a, b, h) => { if (b - a > .01 && h > .01 && i.bend > 0) { const n = Math.ceil((b - a) / .2), W = (b - a) / n; for (let k = 0; k < n; k++) { const c = curl(i, a + W * (k + .5), -i.d / 2 + .02); cube(g, W * (1 + i.d / arc(i)), h, .04, c.x, 0, c.z, mat('#5d4427')).rotation.y = c.a; } } else if (b - a > .01 && h > .01) cube(g, b - a, h, .04, (a + b) / 2, 0, -i.d / 2 + .02, mat('#5d4427')); };
+    o.castShadow = o.receiveShadow = true; g.add(o); if (!show) g.add(segs(e, dark ? 0x6a6a66 : 0x4f3416, {transparent: true, opacity: .6}));
+    const low = i.h - Math.min(i.crest, i.h * .8); const H = opening(i), back = (a, b, h) => { if (b - a > .01 && h > .01 && i.bend > 0) { const n = Math.ceil((b - a) / .2), W = (b - a) / n; for (let k = 0; k < n; k++) { const c = curl(i, a + W * (k + .5), -i.d / 2 + .02); cube(g, W * (1 + i.d / arc(i)), h, .04, c.x, 0, c.z, rear).rotation.y = c.a; } } else if (b - a > .01 && h > .01) cube(g, b - a, h, .04, (a + b) / 2, 0, -i.d / 2 + .02, rear); };
     if (H) { back(-i.w / 2, H.x0, low); back(H.x0, H.x1, Math.min(low, H.y)); back(H.x1, i.w / 2, low); } else back(-i.w / 2, i.w / 2, low);
   },
   person(g, i) { const o = new T.Mesh(HUMAN, mat(i.color, {emissive: i.color, emissiveIntensity: show ? .6 : .25})); o.castShadow = true; g.add(o); },
