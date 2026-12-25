@@ -91,6 +91,23 @@ const caliente = () => { // Caliente Mega Room, Midland House, Singapore: Green 
   return {name: 'Caliente Mega Room (from the listing)', room: {w: W, d: D, h: H}, guests: 50, snap: .1, items};
 };
 
+const port37 = () => { // PORT37, 37 Keppel Road #04-01D, Singapore. Sizes are the venue's own technical brief and as-built floor plan (11 Sep 2026); heights of fixtures are read from its photos. The LED wall is the back wall. X is metres from the left wall, Z from the LED wall
+  const W = 15.2, D = 9, H = 5.5, M = 2.6, U = 2.4, O = '#d4552d', items = [make('person', {name: '1.6 m person', x: .75, z: 4})];
+  const add = (type, name, w, h, d, X, y, Z, color, o = {}) => items.push(make(type, {name, w, h, d, x: r2(X - W / 2), y, z: Z, color, locked: true, venue: true, ...o})), fx = (...a) => add('fixture', ...a);
+  add('led', 'House LED wall (7.04 × 2.4 m)', 7.04, 2.4, .1, 8.35, .2, .22, '#dfe9ee', {pitch: 1.9});
+  fx('High windows', 11.7, 1.9, .06, 9.25, 2.62, .03, '#22282b'); fx('Back exit door', 1, 2.1, .06, 2.61, 0, .03, '#3b3f3e'); fx('Exit sign', .35, .15, .06, 2.61, 2.25, .03, '#19c37d');
+  fx('Foyer (outside the room)', 3.72, U, 2.85, 1.86, 0, 7.575, '#e9e7e1'); fx('Foyer wall', 2, U, .65, 1, 0, 5.825, '#e9e7e1'); fx('Drinks fridges', 1.5, 2, .6, 2.75, 0, 5.83, '#141413');
+  fx('Container door, way in (2.2 × 2.2 m)', 2.2, 2.2, .06, 3.75, 0, 7.55, '#c8402a', {r: 90}); fx('Electrical cabinet', .65, 1.2, .34, 4.18, .8, 8.83, '#e9e7e1');
+  fx('Shutters on the left wall', 5.3, U, .18, .09, 0, 2.82, '#55595a', {r: 90});
+  const C = {clear: true}; fx('Mezzanine, left (staff only, 2.4 m clear under)', 1.94, M - U, 5.5, .97, U, 2.75, O, C); fx('Mezzanine over the foyer', 3.72, M - U, 3.5, 1.86, U, 7.25, O, C);
+  fx('Mezzanine, rear (staff only, 2.4 m clear under)', 11.48, M - U, 2.75, 9.46, U, 7.625, O, C); fx('Mezzanine, right (staff only, 2.4 m clear under)', 2.72, M - U, 4.58, 13.84, U, 3.96, O, C); fx('Stair landing', .68, M - U, 1.07, 14.86, U, 1.135, O, C);
+  add('stairs', 'Stairs to the mezzanine, left (1.2 m wide)', 1.2, M, 3.34, 2.57, 0, 3.8, O, {n: 12, r: 180}); add('stairs', 'Stairs to the mezzanine, right (0.93 m wide)', .93, M, 2.28, 13.38, 0, 1.13, O, {n: 12, r: -90});
+  [[6.68, 6.53], [9.63, 6.53], [12.52, 6.53], [12.52, 1.72], [1.81, .1], [1.81, 2.72]].forEach(([X, Z], k) => fx(`Mezzanine leg ${k + 1}`, .12, U, .12, X, 0, Z, O));
+  fx('Rail, rear mezzanine', 8.75, .05, .05, 8.095, M + 1, 6.27, O); fx('Rail, right mezzanine', 4.58, .05, .05, 12.49, M + 1, 3.96, O, {r: 90}); fx('Rail, left mezzanine', 2.13, .05, .05, 1.92, M + 1, 1.065, O, {r: 90});
+  fx('Container feature above the mezzanine', 2.44, 2.6, 2.4, 11.98, M, 5.9, O, {r: 45}); fx('See-through screen on the container (2.0 × 2.2 m)', 2, 2.2, .04, 11.1, M + .2, 5.02, '#dfe9ee', {r: 45});
+  return {name: 'PORT37 (from the venue’s plan)', room: {w: W, d: D, h: H}, guests: 100, snap: .1, items};
+};
+
 /* ---------- reading a saved design ---------- */
 const num = (v, a, b, def) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : def;
 const clean = s => {
@@ -105,7 +122,7 @@ const clean = s => {
     if (!t.fixed) { n.w = num(i.w, .02, 200, t.w); n.d = num(i.d, .02, 200, t.d); if (!t.flat) n.h = num(i.h, .02, 60, t.h); }
     for (const e of t.extra || []) n[e[0]] = num(i[e[0]], e[2], e[3], e[5]);
     if (/^#[0-9a-f]{6}$/i.test(i.color)) n.color = i.color;
-    if (typeof i.g === 'string' && i.g) n.g = i.g.slice(0, 40); n.hidden = !!i.hidden; n.locked = !!i.locked;
+    if (typeof i.g === 'string' && i.g) n.g = i.g.slice(0, 40); n.hidden = !!i.hidden; n.locked = !!i.locked; if (i.venue === true) n.venue = true; if (i.clear === true) n.clear = true; // venue: part of the building, so left out of the kit list
     o.items.push(n);
   }
   return o;
@@ -234,6 +251,7 @@ const BUILD = {
   },
   barrier(g, i) { const c = mat(i.color); cube(g, i.w, .05, .05, 0, i.h - .05, i.d / 2 - .03, c); cube(g, i.w, .03, i.d, 0, 0, 0, c); const n = clamp(Math.round(i.w / .15), 1, 200); for (let k = 0; k <= n; k++) cube(g, .02, i.h - .05, .02, (i.w - .02) * (k / n - .5), 0, i.d / 2 - .03, c); proxy(g, i); },
   block(g, i) { BUILD.any(g, i); const e = noPick(new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(i.w, i.h, i.d)), new T.LineBasicMaterial({color: show ? 0x77776f : 0x2a2a28}))); e.position.y = i.h / 2; g.add(e); },
+  fixture(g, i) { if (!i.clear) return BUILD.any(g, i); cube(g, i.w, i.h, i.d, 0, 0, 0, mat(i.color, {transparent: true, opacity: .4, depthWrite: false})).castShadow = false; }, // clear: a deck overhead, drawn see-through so the floor under it stays visible
   any(g, i) { cube(g, i.w, i.h, i.d, 0, 0, 0, mat(i.color)); }
 };
 const half = i => { const a = i.r * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); return [i.w / 2 * c + i.d / 2 * s, i.w / 2 * s + i.d / 2 * c]; };
@@ -602,7 +620,7 @@ const picture = async () => {
   gl.setPixelRatio(Math.min(2, devicePixelRatio)); sel = s; mark(); const r = await give(slug() + '-' + (view === 'eye' ? 'audience' : view) + '.png', await new Promise(r => c.toBlob(r, 'image/png'))); toast(r === 'ok' ? 'Picture of this view saved.' : 'The picture wasn’t saved.');
 };
 const kit = () => {
-  const G = new Map(); for (const i of S.items) if (!i.hidden && !['person', 'crowd', 'pillar', 'fixture'].includes(i.type)) { const n = SCREENS[i.type] ? `${cabs(i).n} cabinets, ${cabs(i).px} × ${cabs(i).py} px` : i.type === 'projector' ? `Throw ratio ${i.ratio}, image ${m(i.dist / i.ratio)} wide` : '', k = [TYPES[i.type].label, r2(i.w), r2(i.h), r2(i.d), n].join('|'), g = G.get(k) || {q: 0, t: TYPES[i.type].label, s: `${r2(i.w)} × ${r2(i.h)} × ${r2(i.d)}`, n, a: []}; g.q++; g.a.push(i.name); G.set(k, g); }
+  const G = new Map(); for (const i of S.items) if (!i.hidden && !i.venue && !['person', 'crowd', 'pillar', 'fixture'].includes(i.type)) { const n = SCREENS[i.type] ? `${cabs(i).n} cabinets, ${cabs(i).px} × ${cabs(i).py} px` : i.type === 'projector' ? `Throw ratio ${i.ratio}, image ${m(i.dist / i.ratio)} wide` : '', k = [TYPES[i.type].label, r2(i.w), r2(i.h), r2(i.d), n].join('|'), g = G.get(k) || {q: 0, t: TYPES[i.type].label, s: `${r2(i.w)} × ${r2(i.h)} × ${r2(i.d)}`, n, a: []}; g.q++; g.a.push(i.name); G.set(k, g); }
   const B = new Map(); for (const i of S.items) if (!i.hidden && i.type === 'boxes') for (const [k, q] of sizes(i)) { const b = B.get(k) || {q: 0, a: new Set()}; b.q += q; b.a.add(i.name); B.set(k, b); }
   const rows = [...G.values()].map(g => [g.q, g.t, g.s, g.n, [...new Set(g.a)].join(', ')]).concat([...B].sort((a, b) => b[1].q - a[1].q).map(([k, b]) => [b.q, 'Cardboard box', k.split(' × ').map(v => v / 100).join(' × '), 'Closed, plain side out', [...b.a].join(', ')])), H = ['Qty', 'Item', 'Width × height × depth (m)', 'Each', 'Used for'], tsv = [H, ...rows].map(r => r.join('\t')).join('\n');
   const tr = (r, t) => el('tr', {}, ...r.map(c => el(t, {textContent: c}))), area = el('textarea', {value: tsv, readOnly: true, hidden: true});
@@ -632,7 +650,7 @@ const start = hot => {
   $('name').oninput = e => { S.name = e.target.value || 'Stage'; }; $('name').onchange = () => { commit(); $('name').value = S.name; };
   $('many').onclick = () => several(!many); $('all').onclick = everything;
   $('undo').onclick = () => step(past, future); $('redo').onclick = () => step(future, past); $('save').onclick = save; $('open').onclick = () => $('file').click(); $('file').onchange = e => { read(e.target.files[0]); e.target.value = ''; }; $('pic').onclick = () => gl && picture(); $('kit').onclick = kit;
-  $('new').onclick = () => { const b = (t, f, c = '') => el('button', {textContent: t, className: c, onclick: () => { $('dlg').close(); saved = null; swap(f(), 'New design started. Undo brings back the last one.'); }}); dialog('Start a new design', [el('p', {textContent: 'Your current design is replaced. Save it to a file first if you want to keep it.'})], [b('Cardboard stage', cardboard, 'main'), b('Portal stage layout', portal), b('Evolve Arts studio', studio), b('Caliente Mega Room', caliente), b('Empty room', blank)]); };
+  $('new').onclick = () => { const b = (t, f, c = '') => el('button', {textContent: t, className: c, onclick: () => { $('dlg').close(); saved = null; swap(f(), 'New design started. Undo brings back the last one.'); }}); dialog('Start a new design', [el('p', {textContent: 'Your current design is replaced. Save it to a file first if you want to keep it.'})], [b('Cardboard stage', cardboard, 'main'), b('Portal stage layout', portal), b('Evolve Arts studio', studio), b('Caliente Mega Room', caliente), b('PORT37', port37), b('Empty room', blank)]); };
   for (const b of $('tabs').children) b.onclick = () => tab(b.dataset.t);
   addEventListener('dragover', e => { e.preventDefault(); box.classList.add('drop'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) box.classList.remove('drop'); }); addEventListener('drop', e => { e.preventDefault(); box.classList.remove('drop'); read(e.dataTransfer.files[0]); });
   addEventListener('keydown', e => {
