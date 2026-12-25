@@ -105,26 +105,31 @@ const port37 = () => { // PORT37, 37 Keppel Road #04-01D, Singapore. Sizes are t
   [[3.68, 5.52], [6.68, 6.53], [9.63, 6.53], [12.52, 6.53], [12.52, 1.72], [1.81, .1], [1.81, 2.72]].forEach(([X, Z], k) => fx(`Mezzanine leg ${k + 1}`, .12, U, .12, X, 0, Z, O));
   fx('Rail, rear mezzanine', 8.75, .05, .05, 8.095, M + 1, 6.27, O); fx('Rail, right mezzanine', 4.58, .05, .05, 12.49, M + 1, 3.96, O, {r: 90}); fx('Rail, left mezzanine', 2.13, .05, .05, 1.92, M + 1, 1.065, O, {r: 90});
   fx('Container feature above the mezzanine', 2.44, 2.6, 2.4, 11.98, M, 5.9, O, {r: 45}); fx('See-through screen on the container (2.0 × 2.2 m)', 2, 2.2, .04, 11.1, M + .2, 5.02, '#dfe9ee', {r: 45});
+  // hanging rails and folding arms: heights measured across four of the venue's photos, good to about 10 cm. Nothing here is from the brief, so tape-measure it
+  for (const [n, X, Z, w, y, r] of [['front', 8, 1.4, 4.1, 3.94, 0], ['rear', 8, 5.05, 4.1, 3.94, 0], ['left', 6.1, 3.22, 3.65, 3.94, 90], ['right', 9.77, 3.22, 3.65, 3.94, 90], ['inner 1', 7.87, 3.07, 2.95, 4.06, 0], ['inner 2', 7.87, 3.67, 2.95, 4.06, 0]]) fx(`Hanging rail, ${n} (about 4 m up)`, w, .06, .06, X, y, Z, '#1d1d1c', {r});
+  [[6.83, 1.4, 3.35], [8.68, 1.4, 3.35], [7.1, 3.07, 3.65], [7.8, 3.07, 3.65], [6.8, 3.67, 3.6], [8.85, 3.67, 3.75], [6.66, 5.05, 3.35], [9.3, 5.05, 3.3]].forEach(([X, Z, y], k) => fx(`Folding arm ${k + 1}`, .3, r2((k > 1 && k < 6 ? 4.06 : 3.94) - y), .3, X, y, Z, '#1d1d1c', {locked: false}));
   return {name: 'PORT37 (from the venue’s plan)', room: {w: W, d: D, h: H}, guests: 100, snap: .1, items};
 };
 
-const port37stage = () => { // a quarter circle of cardboard in PORT37, from the house LED wall round to the right mezzanine: two 2.7 × 2.6 m curved blocks, one projector each. Nobody goes on the mezzanine: the VJ stands on the floor inside a 1 × 1 m tower that carries both projectors
+const port37stage = () => { // a quarter circle of cardboard in PORT37, from the house LED wall round to the right mezzanine. Unlit boxes to 1.65 m, so guests can stand right against it, then two curved blocks lit from 1.65 to 3.85 m, one projector each. Nobody goes on the mezzanine: the VJ stands on the floor inside a 1 × 1 m tower that carries both projectors
   const S37 = port37(), items = S37.items.filter(i => i.type !== 'person'), n4 = v => Math.round(v * 1e4) / 1e4, add = (type, o) => items.push(make(type, o));
   items.find(i => i.type === 'led').color = '#121416'; // the house LED wall is off
-  const cx = 1, cz = 4.15, q = 2.7 / (Math.PI / 4), d = .35, up = .8, on = (deg, back) => { const a = deg * Math.PI / 180, s = q + back; return {x: n4(cx + s * Math.sin(a)), z: n4(cz - s * Math.cos(a)), r: -deg}; }; // a point round the curve, this far behind its front
-  add('person', {name: '1.6 m person', x: 1.9, z: 5.3}); add('person', {name: '1.6 m DJ', ...on(45, .72), y: up + .3}); add('person', {name: '1.6 m VJ', x: -3.3, z: 5.78, r: 90});
-  [22.5, 67.5].forEach((a, k) => add('boxes', {name: `Curved block ${k + 1}`, ...on(a, d / 2), y: up, w: 2.7, d, bend: 45, g: 'cardboard', relief: .1, seed: [7, 23][k], gap: 1.6, gapx: k ? -1.35 : 1.35}));
-  add('deck', {name: 'Curved plinth', ...on(45, d / 2), w: 5.4, h: up, d, bend: 90, color: '#2a2a28'});
-  add('deck', {name: 'DJ riser', ...on(45, d + .33), w: 1.3, h: up + .3, d: .65, color: '#2a2a28'}); add('booth', {name: 'DJ table on the box ledge', ...on(45, .3), y: up + 1, w: 1.4, h: .2, d: .4});
-  const s0 = on(45, .62); add('stairs', {name: 'DJ steps', x: n4(s0.x + .636), z: n4(s0.z + .636), r: 45, w: .5, h: up + .3, d: .5, n: 5});
+  const arm = items.find(i => i.name === 'Folding arm 2'); arm.x = -.3; arm.name = 'Folding arm 2, slid clear of the beam';
+  // 3.85 m is the highest picture that still passes under the front rail (3.94 m) with about 15 cm to spare
+  const cx = .8, cz = 4.1, q = 2.7 / (Math.PI / 4), d = .35, low = 1.65, lit = 2.2, floor = 1.45, on = (deg, back) => { const a = deg * Math.PI / 180, s = q + back; return {x: n4(cx + s * Math.sin(a)), z: n4(cz - s * Math.cos(a)), r: -deg}; }; // a point round the curve, this far behind its front
+  add('person', {name: '1.6 m person', x: 1.9, z: 5.3}); add('person', {name: '1.6 m DJ', ...on(45, .72), y: floor}); add('person', {name: '1.6 m VJ', x: -3.3, z: 5.78, r: 90});
+  [22.5, 67.5].forEach((a, k) => add('boxes', {name: `Lit block ${k + 1}`, ...on(a, d / 2), y: low, w: 2.7, h: lit, d, bend: 45, g: 'cardboard', relief: .1, crest: 0, seed: [7, 23][k], gap: 1.6, gapx: k ? -1.35 : 1.35, gapy: .6}));
+  [22.5, 67.5].forEach((a, k) => add('boxes', {name: `Unlit base ${k + 1}`, ...on(a, d / 2), w: 2.7, h: low, d, bend: 45, g: 'base', relief: .1, crest: 0, seed: [12, 31][k]}));
+  add('deck', {name: 'DJ platform', ...on(45, d + .33), w: 1.3, h: floor, d: .65, color: '#2a2a28'}); add('booth', {name: 'DJ table on the box ledge', ...on(45, .3), y: low + .6, w: 1.4, h: .2, d: .4});
+  const s0 = on(45, .62); add('stairs', {name: 'DJ steps', x: n4(s0.x + .884), z: n4(s0.z + .884), r: 45, w: .5, h: floor, d: 1.2, n: 7});
   add('booth', {name: 'VJ table', x: -2.95, z: 5.6, w: .7, h: 1, d: .3, r: 90});
-  for (const [n, x, z] of [['1', -3.72, 5.08], ['2', -2.82, 5.08], ['3', -3.72, 5.98], ['4', -2.82, 5.98]]) add('truss', {name: `Tower leg ${n}`, x, z, w: .1, h: 4.35, d: .1});
-  for (const [n, z] of [['front', 5.08], ['back', 5.98]]) add('truss', {name: `Tower top, ${n}`, x: -3.27, z, y: 4.35, w: 1, h: .1, d: .1});
+  for (const [n, x, z] of [['1', -3.72, 5.08], ['2', -2.82, 5.08], ['3', -3.72, 5.98], ['4', -2.82, 5.98]]) add('truss', {name: `Tower leg ${n}`, x, z, w: .1, h: 3.15, d: .1});
+  for (const [n, z] of [['front', 5.08], ['back', 5.98]]) add('truss', {name: `Tower top, ${n}`, x: -3.27, z, y: 3.15, w: 1, h: .1, d: .1});
   // throw 1.36 = a 16:9 picture that covers a 4 × 2.6 m block from 6.3 m
-  [[-2.7, 5.28, 22.5], [-2.7, 5.8, 67.5]].forEach(([x, z, a], k) => { const t = on(a, 0), dx = t.x - x, dz = t.z - z, f = Math.hypot(dx, dz), Y = 4.2, D = Y - up - 1.3; add('projector', {name: `Projector ${k + 1}, for Curved block ${k + 1}`, x: n4(x - dx / f * .25), y: Y - .1, z: n4(z - dz / f * .25), r: n4(Math.atan2(dx, dz) * 180 / Math.PI), ratio: 1.36, dist: n4(Math.hypot(f, D)), tilt: n4(Math.atan2(D, f) * 180 / Math.PI)}); });
-  add('speaker', {name: 'Speakers left', x: .5, z: .8, w: .5, h: 1.8, d: .5, r: -20}); add('speaker', {name: 'Speakers right', x: 4.5, z: 4.75, w: .5, h: 1.8, d: .5, r: -70});
-  add('crowd', {name: 'Guests, clear of the beams', x: -.1, w: 3.8, d: 2.5, z: 4.8, n: 35, hidden: true}); add('crowd', {name: 'Guests, under the mezzanine', x: 1, w: 6.6, d: 2.1, z: 7.6, n: 45, hidden: true});
-  return {...S37, name: 'Curved cardboard stage in PORT37', guests: 80, items};
+  [[-2.7, 5.28, 22.5], [-2.7, 5.8, 67.5]].forEach(([x, z, a], k) => { const t = on(a, 0), dx = t.x - x, dz = t.z - z, f = Math.hypot(dx, dz), Y = 3, D = Y - low - lit / 2; add('projector', {name: `Projector ${k + 1}, for Lit block ${k + 1}`, x: n4(x - dx / f * .25), y: Y - .1, z: n4(z - dz / f * .25), r: n4(Math.atan2(dx, dz) * 180 / Math.PI), ratio: 1.36, dist: n4(Math.hypot(f, D)), tilt: n4(Math.atan2(D, f) * 180 / Math.PI)}); });
+  add('speaker', {name: 'Speakers left', x: .2, z: .8, w: .5, h: 1.8, d: .5, r: -20}); add('speaker', {name: 'Speakers right', x: 4.5, z: 4.75, w: .5, h: 1.8, d: .5, r: -70});
+  add('crowd', {name: 'Guests, up against the stage', x: .7, w: 5, d: 3.8, z: 4.1, n: 55, hidden: true}); add('crowd', {name: 'Guests, under the mezzanine', x: 1, w: 6.6, d: 2.1, z: 7.6, n: 45, hidden: true});
+  return {...S37, name: 'Curved cardboard stage in PORT37', guests: 100, items};
 };
 
 /* ---------- reading a saved design ---------- */
