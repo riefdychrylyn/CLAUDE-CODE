@@ -102,10 +102,26 @@ const port37 = () => { // PORT37, 37 Keppel Road #04-01D, Singapore. Sizes are t
   const C = {clear: true}; fx('Mezzanine, left (staff only, 2.4 m clear under)', 1.94, M - U, 5.5, .97, U, 2.75, O, C); fx('Mezzanine over the foyer', 3.72, M - U, 3.5, 1.86, U, 7.25, O, C);
   fx('Mezzanine, rear (staff only, 2.4 m clear under)', 11.48, M - U, 2.75, 9.46, U, 7.625, O, C); fx('Mezzanine, right (staff only, 2.4 m clear under)', 2.72, M - U, 4.58, 13.84, U, 3.96, O, C); fx('Stair landing', .68, M - U, 1.07, 14.86, U, 1.135, O, C);
   add('stairs', 'Stairs to the mezzanine, left (1.2 m wide)', 1.2, M, 3.34, 2.57, 0, 3.8, O, {n: 12, r: 180}); add('stairs', 'Stairs to the mezzanine, right (0.93 m wide)', .93, M, 2.28, 13.38, 0, 1.13, O, {n: 12, r: -90});
-  [[6.68, 6.53], [9.63, 6.53], [12.52, 6.53], [12.52, 1.72], [1.81, .1], [1.81, 2.72]].forEach(([X, Z], k) => fx(`Mezzanine leg ${k + 1}`, .12, U, .12, X, 0, Z, O));
+  [[3.68, 5.52], [6.68, 6.53], [9.63, 6.53], [12.52, 6.53], [12.52, 1.72], [1.81, .1], [1.81, 2.72]].forEach(([X, Z], k) => fx(`Mezzanine leg ${k + 1}`, .12, U, .12, X, 0, Z, O));
   fx('Rail, rear mezzanine', 8.75, .05, .05, 8.095, M + 1, 6.27, O); fx('Rail, right mezzanine', 4.58, .05, .05, 12.49, M + 1, 3.96, O, {r: 90}); fx('Rail, left mezzanine', 2.13, .05, .05, 1.92, M + 1, 1.065, O, {r: 90});
   fx('Container feature above the mezzanine', 2.44, 2.6, 2.4, 11.98, M, 5.9, O, {r: 45}); fx('See-through screen on the container (2.0 × 2.2 m)', 2, 2.2, .04, 11.1, M + .2, 5.02, '#dfe9ee', {r: 45});
   return {name: 'PORT37 (from the venue’s plan)', room: {w: W, d: D, h: H}, guests: 100, snap: .1, items};
+};
+
+const port37stage = () => { // the four cardboard blocks inside PORT37: two across the house LED wall, two turned 90° as side walls. They stand on the floor, because the container overhead is at 2.6 m
+  const S37 = port37(), c = .51, front = 1.6, d = .35, g = 'cardboard', items = S37.items.filter(i => i.type !== 'person'), n4 = v => Math.round(v * 1e4) / 1e4, add = (type, o) => items.push(make(type, o));
+  add('person', {name: '1.6 m person', x: c + .8, z: 4.6}); add('person', {name: '1.6 m DJ', x: c, y: .3, z: .62}); add('person', {name: '1.6 m VJ', x: c, y: 2.6, z: 7.75, r: 180});
+  const spots = [[c - 4 - d / 2, front + 2, 90], [c - 2, front - d / 2, 0], [c + 2, front - d / 2, 0], [c + 4 + d / 2, front + 2, -90]];
+  spots.forEach(([x, z, r], k) => add('boxes', {name: `Block ${k + 1}`, x: n4(x), z: n4(z), r, d, g, relief: .1, seed: [7, 12, 23, 31][k], ...(k === 1 ? {gap: 2, gapx: 2} : k === 2 ? {gap: 2, gapx: -2} : {})}));
+  add('deck', {name: 'DJ riser', x: c, w: 2.4, h: .3, d: .85, z: .78, color: '#2a2a28'}); add('booth', {name: 'DJ table on the box ledge', x: c, y: 1, w: 1.9, h: .2, d: .5, z: 1.24}); add('block', {name: 'Black drape over the LED wall', x: .75, w: 7.2, h: 2.65, d: .03, z: .3, color: '#111110'});
+  // four projectors above the VJ booth on the rear mezzanine. The outer two cross over: each lights the wing on the far side. The inner two sit 0.8 m off centre so their beams pass the container. Throw 1.36 = a 16:9 picture that covers a whole 4 × 2.6 m block from 6.3 m
+  add('booth', {name: 'VJ booth', x: c, y: 2.6, w: 2.4, h: 1, d: .7, z: 7.05, r: 180});
+  const lens = [[c + 1.9, 6.05], [c - .8, 7.7], [c + .8, 7.7], [c - 1.9, 6.05]], mid = [[c - 4, front + 2], [c - 2, front], [c + 2, front], [c + 4, front + 2]], Y = 4.8;
+  lens.forEach(([x, z], k) => { const dx = mid[k][0] - x, dz = mid[k][1] - z, f = Math.hypot(dx, dz); add('projector', {name: `Projector ${k + 1}, for Block ${k + 1}`, x: n4(x - dx / f * .25), y: Y - .1, z: n4(z - dz / f * .25), r: n4(Math.atan2(dx, dz) * 180 / Math.PI), ratio: 1.36, dist: n4(Math.hypot(f, Y - 1.3)), tilt: n4(Math.atan2(Y - 1.3, f) * 180 / Math.PI)}); });
+  add('truss', {name: 'Projector truss, front', x: c, w: 4.8, h: .25, d: .25, y: 4.95, z: 6.2}); add('truss', {name: 'Projector truss, rear', x: c, w: 2.6, h: .25, d: .25, y: 4.95, z: 7.95});
+  for (const [n, q] of [['left', -1], ['right', 1]]) add('speaker', {name: `Speakers ${n}`, x: n4(c + q * 4.15), z: 6, w: .5, h: 1.8, d: .5});
+  add('crowd', {name: 'Guests, clear of the beams', x: c, w: 3.6, d: 2.3, z: 5.05, n: 20, hidden: true}); add('crowd', {name: 'Guests, under the mezzanine', x: c, w: 7.6, d: 2.1, z: 7.6, n: 40, hidden: true});
+  return {...S37, name: 'Cardboard stage in PORT37', guests: 60, items};
 };
 
 /* ---------- reading a saved design ---------- */
@@ -347,7 +363,7 @@ const size = () => {
   const R = S.room, [a, b] = view === 'side' ? [R.d, R.h] : view === 'plan' ? [R.w, R.d] : [R.w, R.h], v = Math.max(b / 2 * h / Math.max(h - 144, h * .4), a / 2 * 1.12 / (w / h)); // room for the view buttons
   Object.assign(ortho, {left: -v * w / h, right: v * w / h, top: v, bottom: -v}); ortho.updateProjectionMatrix(); draw();
 };
-const watcher = () => S.items.find(i => i.type === 'person' && !i.hidden && i.y === 0) || S.items.find(i => i.type === 'person' && !i.hidden);
+const watcher = () => S.items.find(i => i.id === sel && i.type === 'person' && !i.hidden) || S.items.find(i => i.type === 'person' && !i.hidden && i.y === 0) || S.items.find(i => i.type === 'person' && !i.hidden);
 // audience view: where the viewer stands. Every spot is a 1.6 m guest's eyes, 1.5 m up
 const SPOTS = [['front', 'Front row'], ['mid', 'Middle'], ['back', 'Back'], ['left', 'Left side'], ['right', 'Right side'], ['me', 'Yellow person']];
 let eye = {spot: 'mid', x: 0, y: 0, z: 0};
@@ -355,7 +371,7 @@ const lip = all => { const v = Math.max(0, ...S.items.filter(i => (all || (edges
 const stand = k => {
   const {w, d} = S.room, f = Math.min(lip() + 1.2, d - 1), b = d - 1, c = (f + b) / 2, side = Math.max(0, w / 2 - 1), q = k === 'me' && watcher();
   eye = {spot: q || k !== 'me' ? k : 'mid', ...(q ? {x: q.x, y: q.y, z: q.z} : {x: k === 'left' ? -side : k === 'right' ? side : 0, y: 0, z: k === 'front' ? f : k === 'back' ? b : c})};
-  const t = new T.Vector3(0, Math.min(S.room.h * .4, 1.9), Math.min(1.5, eye.z / 3)), e = new T.Vector3(eye.x, eye.y + EYES, eye.z); if (eye.y) t.set(0, 1.2, d); // someone up on the stage looks out at the room
+  const t = new T.Vector3(0, Math.min(S.room.h * .4, 1.9), Math.min(1.5, eye.z / 3)), e = new T.Vector3(eye.x, eye.y + EYES, eye.z); if (eye.y) t.set(0, 1.2, eye.z > d / 2 ? 0 : d); // someone up on the stage looks out at the room, someone up at the back looks at the stage
   cam.position.copy(e); ctl.target.copy(e).addScaledVector(t.sub(e).normalize(), .02);
 };
 const walk = (fwd, side) => { // steps follow the way you are looking and stop at the walls
@@ -650,7 +666,7 @@ const start = hot => {
   $('name').oninput = e => { S.name = e.target.value || 'Stage'; }; $('name').onchange = () => { commit(); $('name').value = S.name; };
   $('many').onclick = () => several(!many); $('all').onclick = everything;
   $('undo').onclick = () => step(past, future); $('redo').onclick = () => step(future, past); $('save').onclick = save; $('open').onclick = () => $('file').click(); $('file').onchange = e => { read(e.target.files[0]); e.target.value = ''; }; $('pic').onclick = () => gl && picture(); $('kit').onclick = kit;
-  $('new').onclick = () => { const b = (t, f, c = '') => el('button', {textContent: t, className: c, onclick: () => { $('dlg').close(); saved = null; swap(f(), 'New design started. Undo brings back the last one.'); }}); dialog('Start a new design', [el('p', {textContent: 'Your current design is replaced. Save it to a file first if you want to keep it.'})], [b('Cardboard stage', cardboard, 'main'), b('Portal stage layout', portal), b('Evolve Arts studio', studio), b('Caliente Mega Room', caliente), b('PORT37', port37), b('Empty room', blank)]); };
+  $('new').onclick = () => { const b = (t, f, c = '') => el('button', {textContent: t, className: c, onclick: () => { $('dlg').close(); saved = null; swap(f(), 'New design started. Undo brings back the last one.'); }}); dialog('Start a new design', [el('p', {textContent: 'Your current design is replaced. Save it to a file first if you want to keep it.'})], [b('Cardboard stage', cardboard, 'main'), b('Portal stage layout', portal), b('Evolve Arts studio', studio), b('Caliente Mega Room', caliente), b('PORT37', port37), b('Cardboard stage in PORT37', port37stage), b('Empty room', blank)]); };
   for (const b of $('tabs').children) b.onclick = () => tab(b.dataset.t);
   addEventListener('dragover', e => { e.preventDefault(); box.classList.add('drop'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) box.classList.remove('drop'); }); addEventListener('drop', e => { e.preventDefault(); box.classList.remove('drop'); read(e.dataTransfer.files[0]); });
   addEventListener('keydown', e => {

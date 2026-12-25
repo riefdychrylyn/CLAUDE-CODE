@@ -21,13 +21,14 @@ A 3D planner for the Portal stage. Everything is in metres, and a yellow 1.6 m p
 | Resize it | Pull a dot, or type the size on the right |
 | Resize several at once | Select them, then pull the **Resize** arrow, press **Bigger** or **Smaller**, or type one width, height or depth for all. The 1.6 m person never changes size |
 | Check the scale | The drawing on the right shows the item beside the 1.6 m person |
-| See it as the audience | **Audience view**: pick Front row, Middle, Back, a side, or the yellow person. Drag to look, arrow keys to walk, **Crowd** fills the room |
+| See it as the audience | **Audience view**: pick Front row, Middle, Back, a side, or the yellow person (the one you have selected, so the VJ or DJ works too). Drag to look, arrow keys to walk, **Crowd** fills the room |
 | Match left and right | **Mirror copy** |
 | Build a block wall | **Row of 4 blocks** adds four 4 × 2.6 m blocks edge to edge. Pick **1**, **2**, **3** or **4** to move and turn one block, or **Whole row** for all of them |
 | Start from the cardboard stage | **New**, then **Cardboard stage**: four 4 × 2.6 m walls of boxes on a 0.8 m deck, one projector each. The DJ stands inside the wall, with boxes in front to 1 m and nothing projected behind |
 | Start in the Evolve Arts dance studio | **New**, then **Evolve Arts studio**: a 4.9 × 10.5 m room with a 4 m ceiling, its two exit doors, mirrors, cabinets and window ledge. Sizes are estimated from photos, taking each exit door as 0.9 × 2.1 m, so measure on site before building |
 | Start in the Caliente Mega Room | **New**, then **Caliente Mega Room**: an L-shaped 14 × 11 m room with a 2.7 m ceiling, made of two joined rooms. Sizes are the listing's own. Doors, mirrors and windows are placed from photos, so check which corner the L cuts out on site |
 | Start in PORT37 | **New**, then **PORT37**: 15.2 × 9.0 m with a 5.5 m ceiling, from the venue's own technical brief and as-built floor plan. Includes the 7 m LED wall, the mezzanine (2.4 m clear underneath), both staircases, the foyer and the 2.2 × 2.2 m container door. Fixture heights are read from photos |
+| See the cardboard stage in PORT37 | **New**, then **Cardboard stage in PORT37**: two blocks across the house LED wall and two as side walls at 90°, standing on the floor. The VJ booth and all four projectors sit on the rear mezzanine, which needs the venue's permission. Assumes one projector covers a whole 4 × 2.6 m block from 6.3 m |
 | Cut an opening for a DJ | Select a cardboard wall and set **Opening width**, how far **right of middle** it sits, and the height it **starts at** |
 | Turn plain blocks into cardboard | Select them, press **Make it cardboard**. **Depth range** sets how far box fronts differ, **Arrangement no.** reshuffles the boxes |
 | See the projection | **Show lighting**, then **Tunnel** or **Test grid**. Box edges, the DJ and the booth cast true shadows |
