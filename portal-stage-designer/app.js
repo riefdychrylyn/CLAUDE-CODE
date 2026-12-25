@@ -12,7 +12,7 @@ const TYPES = {
   person:   {label: '1.6 m person', w: .5, h: PERSON, d: .3, color: '#ffe600', fixed: 1},
   led:      {label: 'LED wall', w: 4, h: 2, d: .1, color: '#c8202b', extra: [['pitch', 'Pixel pitch (mm)', 1, 20, .1, 3.9]]},
   tower:    {label: 'Screen tower', w: 3.5, h: 2.5, d: .5, color: '#c8202b', extra: [['n', 'Steps', 1, 8, 1, 3], ['pitch', 'Pixel pitch (mm)', 1, 20, .1, 3.9]]},
-  deck:     {label: 'Stage deck', w: 6, h: .8, d: 3, color: '#3a3a38'},
+  deck:     {label: 'Stage deck', w: 6, h: .8, d: 3, color: '#3a3a38', extra: [['bend', 'Curve towards guests (°)', 0, 180, 2.5, 0]]},
   stairs:   {label: 'Stairs', w: 1.2, h: .8, d: 1.2, color: '#5a5a56', extra: [['n', 'Steps', 1, 12, 1, 4]]},
   booth:    {label: 'DJ booth', w: 2, h: 1, d: .8, color: '#1d1d1c'},
   truss:    {label: 'Truss', w: 8, h: .3, d: .3, color: '#9a9a96'},
@@ -20,7 +20,7 @@ const TYPES = {
   speaker:  {label: 'Speaker stack', w: .7, h: 2, d: .8, color: '#1d1d1c', extra: [['n', 'Boxes', 1, 8, 1, 2]]},
   light:    {label: 'Moving light', w: .4, h: .6, d: .4, color: '#ffffff', extra: [['tilt', 'Tilt down (°)', -90, 90, 5, 25]]},
   projector:{label: 'Projector', w: .5, h: .2, d: .5, color: '#ffffff', extra: [['ratio', 'Throw ratio', .2, 10, .1, 1.2], ['dist', 'Distance to image (m)', .5, 40, .5, 8], ['tilt', 'Tilt down (°)', -90, 90, 1, 8]]},
-  boxes:    {label: 'Cardboard wall', w: 4, h: 2.6, d: .6, color: '#c79a63', extra: [['relief', 'Depth range (m)', 0, .6, .05, .15], ['big', 'Largest box (m)', .4, 1.2, .2, .8], ['crest', 'Uneven top (m)', 0, 1, .2, .2], ['seed', 'Arrangement no.', 1, 999, 1, 1], ['gap', 'Opening width (m)', 0, 20, .2, 0], ['gapx', 'Opening, right of middle', -60, 60, .2, 0], ['gapy', 'Opening starts at (m)', 0, 20, .2, 1]]},
+  boxes:    {label: 'Cardboard wall', w: 4, h: 2.6, d: .6, color: '#c79a63', extra: [['relief', 'Depth range (m)', 0, .6, .05, .15], ['big', 'Largest box (m)', .4, 1.2, .2, .8], ['crest', 'Uneven top (m)', 0, 1, .2, .2], ['seed', 'Arrangement no.', 1, 999, 1, 1], ['gap', 'Opening width (m)', 0, 20, .2, 0], ['gapx', 'Opening, right of middle', -60, 60, .2, 0], ['gapy', 'Opening starts at (m)', 0, 20, .2, 1], ['bend', 'Curve towards guests (°)', 0, 180, 2.5, 0]]},
   screen:   {label: 'Projection surface', w: 4, h: 2.5, d: .05, color: '#f4f4f1'},
   ring:     {label: 'Gold ring and door', w: 2.4, h: 2.4, d: .15, color: '#e0a526'},
   barrier:  {label: 'Crowd barrier', w: 3, h: 1.1, d: .5, color: '#9a9a96'},
@@ -108,20 +108,23 @@ const port37 = () => { // PORT37, 37 Keppel Road #04-01D, Singapore. Sizes are t
   return {name: 'PORT37 (from the venue’s plan)', room: {w: W, d: D, h: H}, guests: 100, snap: .1, items};
 };
 
-const port37stage = () => { // the four cardboard blocks inside PORT37: two across the house LED wall, two turned 90° as side walls. They stand on the floor, because the container overhead is at 2.6 m
-  const S37 = port37(), c = .51, front = 1.6, d = .35, g = 'cardboard', items = S37.items.filter(i => i.type !== 'person'), n4 = v => Math.round(v * 1e4) / 1e4, add = (type, o) => items.push(make(type, o));
-  add('person', {name: '1.6 m person', x: c + .8, z: 4.6}); add('person', {name: '1.6 m DJ', x: c, y: .3, z: .62}); add('person', {name: '1.6 m VJ', x: c, y: 2.6, z: 7.75, r: 180});
-  const spots = [[c - 4 - d / 2, front + 2, 90], [c - 2, front - d / 2, 0], [c + 2, front - d / 2, 0], [c + 4 + d / 2, front + 2, -90]];
-  spots.forEach(([x, z, r], k) => add('boxes', {name: `Block ${k + 1}`, x: n4(x), z: n4(z), r, d, g, relief: .1, seed: [7, 12, 23, 31][k], ...(k === 1 ? {gap: 2, gapx: 2} : k === 2 ? {gap: 2, gapx: -2} : {})}));
-  add('deck', {name: 'DJ riser', x: c, w: 2.4, h: .3, d: .85, z: .78, color: '#2a2a28'}); add('booth', {name: 'DJ table on the box ledge', x: c, y: 1, w: 1.9, h: .2, d: .5, z: 1.24}); add('block', {name: 'Black drape over the LED wall', x: .75, w: 7.2, h: 2.65, d: .03, z: .3, color: '#111110'});
-  // four projectors above the VJ booth on the rear mezzanine. The outer two cross over: each lights the wing on the far side. The inner two sit 0.8 m off centre so their beams pass the container. Throw 1.36 = a 16:9 picture that covers a whole 4 × 2.6 m block from 6.3 m
-  add('booth', {name: 'VJ booth', x: c, y: 2.6, w: 2.4, h: 1, d: .7, z: 7.05, r: 180});
-  const lens = [[c + 1.9, 6.05], [c - .8, 7.7], [c + .8, 7.7], [c - 1.9, 6.05]], mid = [[c - 4, front + 2], [c - 2, front], [c + 2, front], [c + 4, front + 2]], Y = 4.8;
-  lens.forEach(([x, z], k) => { const dx = mid[k][0] - x, dz = mid[k][1] - z, f = Math.hypot(dx, dz); add('projector', {name: `Projector ${k + 1}, for Block ${k + 1}`, x: n4(x - dx / f * .25), y: Y - .1, z: n4(z - dz / f * .25), r: n4(Math.atan2(dx, dz) * 180 / Math.PI), ratio: 1.36, dist: n4(Math.hypot(f, Y - 1.3)), tilt: n4(Math.atan2(Y - 1.3, f) * 180 / Math.PI)}); });
-  add('truss', {name: 'Projector truss, front', x: c, w: 4.8, h: .25, d: .25, y: 4.95, z: 6.2}); add('truss', {name: 'Projector truss, rear', x: c, w: 2.6, h: .25, d: .25, y: 4.95, z: 7.95});
-  for (const [n, q] of [['left', -1], ['right', 1]]) add('speaker', {name: `Speakers ${n}`, x: n4(c + q * 4.15), z: 6, w: .5, h: 1.8, d: .5});
-  add('crowd', {name: 'Guests, clear of the beams', x: c, w: 3.6, d: 2.3, z: 5.05, n: 20, hidden: true}); add('crowd', {name: 'Guests, under the mezzanine', x: c, w: 7.6, d: 2.1, z: 7.6, n: 40, hidden: true});
-  return {...S37, name: 'Cardboard stage in PORT37', guests: 60, items};
+const port37stage = () => { // a quarter circle of cardboard in PORT37, from the house LED wall round to the right mezzanine: two 2.7 × 2.6 m curved blocks, one projector each. Nobody goes on the mezzanine: the VJ stands on the floor inside a 1 × 1 m tower that carries both projectors
+  const S37 = port37(), items = S37.items.filter(i => i.type !== 'person'), n4 = v => Math.round(v * 1e4) / 1e4, add = (type, o) => items.push(make(type, o));
+  items.find(i => i.type === 'led').color = '#121416'; // the house LED wall is off
+  const cx = 1, cz = 4.15, q = 2.7 / (Math.PI / 4), d = .35, up = .8, on = (deg, back) => { const a = deg * Math.PI / 180, s = q + back; return {x: n4(cx + s * Math.sin(a)), z: n4(cz - s * Math.cos(a)), r: -deg}; }; // a point round the curve, this far behind its front
+  add('person', {name: '1.6 m person', x: 1.9, z: 5.3}); add('person', {name: '1.6 m DJ', ...on(45, .72), y: up + .3}); add('person', {name: '1.6 m VJ', x: -3.3, z: 5.78, r: 90});
+  [22.5, 67.5].forEach((a, k) => add('boxes', {name: `Curved block ${k + 1}`, ...on(a, d / 2), y: up, w: 2.7, d, bend: 45, g: 'cardboard', relief: .1, seed: [7, 23][k], gap: 1.6, gapx: k ? -1.35 : 1.35}));
+  add('deck', {name: 'Curved plinth', ...on(45, d / 2), w: 5.4, h: up, d, bend: 90, color: '#2a2a28'});
+  add('deck', {name: 'DJ riser', ...on(45, d + .33), w: 1.3, h: up + .3, d: .65, color: '#2a2a28'}); add('booth', {name: 'DJ table on the box ledge', ...on(45, .3), y: up + 1, w: 1.4, h: .2, d: .4});
+  const s0 = on(45, .62); add('stairs', {name: 'DJ steps', x: n4(s0.x + .636), z: n4(s0.z + .636), r: 45, w: .5, h: up + .3, d: .5, n: 5});
+  add('booth', {name: 'VJ table', x: -2.95, z: 5.6, w: .7, h: 1, d: .3, r: 90});
+  for (const [n, x, z] of [['1', -3.72, 5.08], ['2', -2.82, 5.08], ['3', -3.72, 5.98], ['4', -2.82, 5.98]]) add('truss', {name: `Tower leg ${n}`, x, z, w: .1, h: 4.35, d: .1});
+  for (const [n, z] of [['front', 5.08], ['back', 5.98]]) add('truss', {name: `Tower top, ${n}`, x: -3.27, z, y: 4.35, w: 1, h: .1, d: .1});
+  // throw 1.36 = a 16:9 picture that covers a 4 × 2.6 m block from 6.3 m
+  [[-2.7, 5.28, 22.5], [-2.7, 5.8, 67.5]].forEach(([x, z, a], k) => { const t = on(a, 0), dx = t.x - x, dz = t.z - z, f = Math.hypot(dx, dz), Y = 4.2, D = Y - up - 1.3; add('projector', {name: `Projector ${k + 1}, for Curved block ${k + 1}`, x: n4(x - dx / f * .25), y: Y - .1, z: n4(z - dz / f * .25), r: n4(Math.atan2(dx, dz) * 180 / Math.PI), ratio: 1.36, dist: n4(Math.hypot(f, D)), tilt: n4(Math.atan2(D, f) * 180 / Math.PI)}); });
+  add('speaker', {name: 'Speakers left', x: .5, z: .8, w: .5, h: 1.8, d: .5, r: -20}); add('speaker', {name: 'Speakers right', x: 4.5, z: 4.75, w: .5, h: 1.8, d: .5, r: -70});
+  add('crowd', {name: 'Guests, clear of the beams', x: -.1, w: 3.8, d: 2.5, z: 4.8, n: 35, hidden: true}); add('crowd', {name: 'Guests, under the mezzanine', x: 1, w: 6.6, d: 2.1, z: 7.6, n: 45, hidden: true});
+  return {...S37, name: 'Curved cardboard stage in PORT37', guests: 80, items};
 };
 
 /* ---------- reading a saved design ---------- */
@@ -188,6 +191,11 @@ const cabinets = (g, w, h, x, y, z) => { // half-metre LED cabinets drawn on the
 const levels = i => Array.from({length: i.n}, (_, k) => ({w: i.w * (1 - k / i.n * .75), h: i.h / i.n, y: k * i.h / i.n}));
 const proxy = (g, i) => g.add(Object.assign(new T.Mesh(new T.BoxGeometry(i.w, i.h, i.d), new T.MeshBasicMaterial({visible: false})), {})) && g.children[g.children.length - 1].position.set(0, i.h / 2, 0);
 const aim = i => { const a = i.tilt * Math.PI / 180; return new T.Vector3(0, -Math.sin(a), Math.cos(a)); };
+// a curved wall or deck: its width is measured along the front face, and both ends curl towards the guests. s is how far behind the front a point sits, a how far round the curve it is
+const arc = i => i.bend > 0 ? i.w / (i.bend * Math.PI / 180) : 0;
+const curl = (i, x, z) => { const q = arc(i); if (!q) return {x, z, a: 0}; const a = x / q, s = q + i.d / 2 - z; return {x: s * Math.sin(a), z: i.d / 2 + q - s * Math.cos(a), a: -a}; };
+const rim = i => { const n = i.bend > 0 ? 32 : 1, p = []; for (let k = 0; k <= n; k++) p.push(curl(i, i.w * (k / n - .5), i.d / 2)); for (let k = n; k >= 0; k--) p.push(curl(i, i.w * (k / n - .5), -i.d / 2)); return p; };
+const shell = (i, h = i.h) => i.bend > 0 ? new T.ExtrudeGeometry(new T.Shape(rim(i).map(p => new T.Vector2(p.x, p.z))), {depth: h, bevelEnabled: false}).rotateX(Math.PI / 2).translate(0, h / 2, 0) : new T.BoxGeometry(i.w, h, i.d); // centred on its height
 // packs closed boxes on a 20 cm grid so the wall is filled exactly: same number, same arrangement. s: how far a front sits back from the foremost one
 const opening = i => { const x0 = Math.max(-i.w / 2, i.gapx - i.gap / 2), x1 = Math.min(i.w / 2, i.gapx + i.gap / 2); return i.gap > 0 && x1 - x0 > .01 && i.gapy < i.h ? {x0, x1, y: i.gapy} : null; }; // the gap a DJ shows through, open at the top
 const packed = i => {
@@ -210,9 +218,9 @@ const cm = v => Math.round(v * 100), sizes = i => { const p = packed(i), M = new
 const BUILD = {
   boxes(g, i) {
     const p = packed(i), kraft = mat('#b98a54'), o = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), [kraft, kraft, kraft, kraft, mat(i.color), kraft], p.L.length), M = new T.Matrix4(), c = new T.Color(), e = [], f = .004;
-    p.L.forEach((b, k) => { const z = i.d / 2 - b.s, w = b.w / 2 - f, y0 = b.y + f, y1 = b.y + b.h - f; M.makeScale(b.w - f * 2, b.h - f * 2, p.deep); M.setPosition(b.x, b.y + b.h / 2, z - p.deep / 2); o.setMatrixAt(k, M); o.setColorAt(k, c.setScalar(show ? .94 + b.t * .1 : .8 + b.t * .28)); const q = [[b.x - w, y0], [b.x + w, y0], [b.x + w, y1], [b.x - w, y1]]; q.forEach((a, n) => e.push(...a, z + .002, ...q[(n + 1) % 4], z + .002)); });
+    p.L.forEach((b, k) => { const z = i.d / 2 - b.s, w = b.w / 2 - f, y0 = b.y + f, y1 = b.y + b.h - f; const at = curl(i, b.x, z), turn = (x, z) => [at.x + x * Math.cos(at.a) + z * Math.sin(at.a), at.z - x * Math.sin(at.a) + z * Math.cos(at.a)], [mx, mz] = turn(0, -p.deep / 2); M.makeRotationY(at.a).scale(new T.Vector3(b.w - f * 2, b.h - f * 2, p.deep)); M.setPosition(mx, b.y + b.h / 2, mz); o.setMatrixAt(k, M); o.setColorAt(k, c.setScalar(show ? .94 + b.t * .1 : .8 + b.t * .28)); const q = [[-w, y0], [w, y0], [w, y1], [-w, y1]].map(([x, y]) => { const [X, Z] = turn(x, .002); return [X, y, Z]; }); q.forEach((a, n) => e.push(...a, ...q[(n + 1) % 4])); });
     o.castShadow = o.receiveShadow = true; g.add(o); if (!show) g.add(segs(e, 0x4f3416, {transparent: true, opacity: .6}));
-    const low = i.h - Math.min(i.crest, i.h * .8); const H = opening(i), back = (a, b, h) => { if (b - a > .01 && h > .01) cube(g, b - a, h, .04, (a + b) / 2, 0, -i.d / 2 + .02, mat('#5d4427')); };
+    const low = i.h - Math.min(i.crest, i.h * .8); const H = opening(i), back = (a, b, h) => { if (b - a > .01 && h > .01 && i.bend > 0) { const n = Math.ceil((b - a) / .2), W = (b - a) / n; for (let k = 0; k < n; k++) { const c = curl(i, a + W * (k + .5), -i.d / 2 + .02); cube(g, W * (1 + i.d / arc(i)), h, .04, c.x, 0, c.z, mat('#5d4427')).rotation.y = c.a; } } else if (b - a > .01 && h > .01) cube(g, b - a, h, .04, (a + b) / 2, 0, -i.d / 2 + .02, mat('#5d4427')); };
     if (H) { back(-i.w / 2, H.x0, low); back(H.x0, H.x1, Math.min(low, H.y)); back(H.x1, i.w / 2, low); } else back(-i.w / 2, i.w / 2, low);
   },
   person(g, i) { const o = new T.Mesh(HUMAN, mat(i.color, {emissive: i.color, emissiveIntensity: show ? .6 : .25})); o.castShadow = true; g.add(o); },
@@ -223,7 +231,7 @@ const BUILD = {
   },
   led(g, i) { cube(g, i.w, i.h, i.d, 0, 0, 0, [0, 1, 2, 3, 4, 5].map(k => k === 4 ? screenMat(i.color) : mat('#222221'))); cabinets(g, i.w, i.h, 0, 0, i.d / 2 + .004); },
   tower(g, i) { for (const l of levels(i)) { cube(g, l.w, l.h, i.d, 0, l.y, 0, [0, 1, 2, 3, 4, 5].map(k => k === 4 ? screenMat(i.color) : mat('#222221'))); cabinets(g, l.w, l.h, 0, l.y, i.d / 2 + .004); } },
-  deck(g, i) { const t = Math.min(.12, i.h); cube(g, i.w, t, i.d, 0, i.h - t, 0, mat(i.color)); if (i.h > t) cube(g, i.w - .06, i.h - t, i.d - .06, 0, 0, 0, mat(new T.Color(i.color).multiplyScalar(.6))); },
+  deck(g, i) { const t = Math.min(.12, i.h); if (i.bend > 0) { const c = mat(i.color), o = new T.Mesh(shell(i), [c, mat(new T.Color(i.color).multiplyScalar(.6))]); o.position.y = i.h / 2; o.castShadow = o.receiveShadow = true; g.add(o); return; } cube(g, i.w, t, i.d, 0, i.h - t, 0, mat(i.color)); if (i.h > t) cube(g, i.w - .06, i.h - t, i.d - .06, 0, 0, 0, mat(new T.Color(i.color).multiplyScalar(.6))); },
   stairs(g, i) { for (let k = 0; k < i.n; k++) cube(g, i.w, i.h * (k + 1) / i.n, i.d / i.n, 0, 0, i.d / 2 - i.d / i.n * (k + .5), mat(i.color)); },
   booth(g, i) {
     const c = mat(i.color), b = i.h - .08; cube(g, i.w, b, .06, 0, 0, i.d / 2 - .03, c); cube(g, .06, b, i.d - .06, -i.w / 2 + .03, 0, -.03, c); cube(g, .06, b, i.d - .06, i.w / 2 - .03, 0, -.03, c);
@@ -271,7 +279,7 @@ const BUILD = {
   any(g, i) { cube(g, i.w, i.h, i.d, 0, 0, 0, mat(i.color)); }
 };
 const half = i => { const a = i.r * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); return [i.w / 2 * c + i.d / 2 * s, i.w / 2 * s + i.d / 2 * c]; };
-const edges = i => { const [a, b] = half(i); return {x0: i.x - a, x1: i.x + a, y0: i.y, y1: i.y + i.h, z0: i.z - b, z1: i.z + b}; };
+const edges = i => { if (i.bend > 0) { const P = rim(i).map(p => local(i, p.x, 0, p.z)), X = P.map(p => p.x), Z = P.map(p => p.z); return {x0: Math.min(...X), x1: Math.max(...X), y0: i.y, y1: i.y + i.h, z0: Math.min(...Z), z1: Math.max(...Z)}; } const [a, b] = half(i); return {x0: i.x - a, x1: i.x + a, y0: i.y, y1: i.y + i.h, z0: i.z - b, z1: i.z + b}; };
 const row = i => i.g ? S.items.filter(j => j !== i && j.g === i.g) : [], mates = i => also.size ? picked().filter(j => j !== i) : solo ? [] : row(i), tied = (i, j) => mates(i).includes(j);
 const low = i => i.y - Math.min(i.y, ...mates(i).filter(j => !j.locked).map(j => j.y)); // how far down i can go before the lowest of them meets the floor
 const r4 = v => Math.round(v * 1e4) / 1e4; // a turned row keeps tenths of a millimetre so its joints stay closed
@@ -319,7 +327,7 @@ const target = i => { // the wall whose front this projector is aimed at
   for (const j of S.items) if (!j.hidden && ['boxes', 'screen', 'block'].includes(j.type)) { const n = new T.Vector3(Math.sin(j.r * Math.PI / 180), 0, Math.cos(j.r * Math.PI / 180)), l = local(j, 0, j.h / 2, j.d / 2).distanceTo(hit); if (l < best && n.dot(dir) < -.2) { best = l; by = j; } }
   return by; };
 const throwAll = () => {
-  const P = show && shown !== 'off' ? S.items.filter(i => i.type === 'projector' && !i.hidden).slice(0, 6) : [], key = shown + show + JSON.stringify(P.length ? S.items.filter(i => ['projector', 'boxes', 'screen', 'block'].includes(i.type)).map(i => [i.type, i.x, i.y, i.z, i.w, i.h, i.d, i.r, i.ratio, i.dist, i.tilt, i.relief, i.gap, i.gapx, i.gapy, i.hidden, i.g]) : 0);
+  const P = show && shown !== 'off' ? S.items.filter(i => i.type === 'projector' && !i.hidden).slice(0, 6) : [], key = shown + show + JSON.stringify(P.length ? S.items.filter(i => ['projector', 'boxes', 'screen', 'block'].includes(i.type)).map(i => [i.type, i.x, i.y, i.z, i.w, i.h, i.d, i.r, i.ratio, i.dist, i.tilt, i.relief, i.bend, i.gap, i.gapx, i.gapy, i.hidden, i.g]) : 0);
   if (key === beamKey) return; beamKey = key; amb.intensity = show ? (P.length ? .13 : .28) : .78;
   while (beams.length < P.length) { const c = el('canvas', {width: 1024, height: 1024}), l = new T.SpotLight(0xffffff, 2.4, 0, .5, 0, 0); l.map = new T.CanvasTexture(c); l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.bias = -.0004; l.shadow.camera.near = .3; l.shadow.camera.far = 60; beams.push({c, l}); scene.add(l, l.target); }
   beams.forEach((b, k) => { b.l.visible = k < P.length; if (b.l.visible) paintBeam(b, P[k]); });
@@ -328,8 +336,8 @@ const paintBeam = ({c, l}, i) => {
   const {o, dir} = facing(i), W = i.dist / i.ratio, H = W * 9 / 16, R = Math.hypot(W, H) / 2, N = 1024, x = c.getContext('2d'), j = target(i), C = new T.PerspectiveCamera(Math.atan(R / i.dist) * 360 / Math.PI, 1, .3, 60), v = new T.Vector3();
   l.position.copy(o); l.target.position.copy(o).addScaledVector(dir, i.dist); l.angle = Math.atan(R / i.dist); C.position.copy(o); C.lookAt(l.target.position); C.updateMatrixWorld(); l.updateMatrixWorld(); l.target.updateMatrixWorld();
   // the picture is drawn in wall metres (u along the wall, y up) and bent to fit, the way mapping software does it
-  const set = j ? S.items.filter(q => q.g && q.g === j.g && q.type === j.type) : [], n = set.length || 1, k = Math.max(0, set.indexOf(j)), w = j ? j.w : W, h = j ? j.h : H, u0 = (k - (n - 1) / 2) * w, right = new T.Vector3().crossVectors(dir, new T.Vector3(0, 1, 0)).normalize(), up = new T.Vector3().crossVectors(right, dir), mid = l.target.position, P = j?.type === 'boxes' ? packed(j) : null; let back = P ? P.rel / 2 : 0;
-  const at = (u, y) => { if (j) v.copy(local(j, u - u0, y, j.d / 2 - back)); else v.copy(mid).addScaledVector(right, u).addScaledVector(up, y - H / 2); v.project(C); return [(v.x + 1) / 2 * N, (1 - v.y) / 2 * N]; };
+  const set = j ? S.items.filter(q => q.g && q.g === j.g && q.type === j.type) : [], n = set.length || 1, k = Math.max(0, set.indexOf(j)), w = j ? j.w : W, h = j ? j.h : H, u0 = (k - (n - 1) / 2) * w, right = new T.Vector3().crossVectors(dir, new T.Vector3(0, 1, 0)).normalize(), up = new T.Vector3().crossVectors(right, dir), mid = l.target.position, P = j?.type === 'boxes' ? packed(j) : null, bent = j?.bend > 0; let back = P ? P.rel / 2 : 0, on = null;
+  const at = (u, y) => { if (j && bent) { const c = curl(j, on ? on.x : 0, j.d / 2 - back), q = u - u0 - (on ? on.x : 0); v.copy(local(j, c.x + q * Math.cos(c.a), y, c.z - q * Math.sin(c.a))); } else if (j) v.copy(local(j, u - u0, y, j.d / 2 - back)); else v.copy(mid).addScaledVector(right, u).addScaledVector(up, y - H / 2); v.project(C); return [(v.x + 1) / 2 * N, (1 - v.y) / 2 * N]; };
   const poly = (pts, fill) => { x.beginPath(); pts.forEach((p, q) => x[q ? 'lineTo' : 'moveTo'](...at(...p))); x.closePath(); x.fillStyle = fill; x.fill(); }, bar = (a, b, c, d, t, f) => { const L = Math.hypot(c - a, d - b) || 1, p = (d - b) / L * t / 2, q = (c - a) / L * t / 2; poly([[a - p, b + q], [c - p, d + q], [c + p, d - q], [a + p, b - q]], f); };
   x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000'; x.fillRect(0, 0, N, N); x.save(); x.beginPath(); x.rect(N / 2 * (1 - W / 2 / R), N / 2 * (1 - H / 2 / R), N / 2 * W / R, N / 2 * H / R); x.clip();
   const within = (a, b, c, d) => { x.beginPath(); [[a, b], [c, b], [c, d], [a, d]].forEach((p, q) => x[q ? 'lineTo' : 'moveTo'](...at(...p))); x.clip(); }, U = n * w / 2, m0 = h / 2;
@@ -345,16 +353,16 @@ const paintBeam = ({c, l}, i) => {
     for (let a = .34, q = 0; a < U * 1.1; a *= 1.42, q++) { const b = a * .62, t = a * .07, f = q % 3 === 2 ? '#fff' : '#f01822'; bar(-a, m0 - b, a, m0 - b, t, f); bar(-a, m0 + b, a, m0 + b, t, f); bar(-a, m0 - b, -a, m0 + b, t, f); bar(a, m0 - b, a, m0 + b, t, f); }
   }
   x.restore(); };
-  x.save(); within(u0 - w / 2, 0, u0 + w / 2, h); picture(); x.restore();
+  if (!bent) { x.save(); within(u0 - w / 2, 0, u0 + w / 2, h); picture(); x.restore(); } // on a curve every box front gets its own flat piece of the picture instead
   if (P) { // then once more on each box front at its own depth, nearest last, so lines run straight across every step; gaps and the DJ's opening stay dark
-    back = 0; const e = .01; for (const v of P.none) poly([[u0 + v.x0 - e, v.y0 - e], [u0 + v.x1 + e, v.y0 - e], [u0 + v.x1 + e, v.y1 + e], [u0 + v.x0 - e, v.y1 + e]], '#000');
-    for (const f of [...P.L].sort((a, b) => b.s - a.s)) { back = f.s; x.save(); within(u0 + f.x - f.w / 2, f.y, u0 + f.x + f.w / 2, f.y + f.h); picture(); x.restore(); }
+    back = 0; const e = .01; if (!bent) for (const v of P.none) poly([[u0 + v.x0 - e, v.y0 - e], [u0 + v.x1 + e, v.y0 - e], [u0 + v.x1 + e, v.y1 + e], [u0 + v.x0 - e, v.y1 + e]], '#000');
+    for (const f of [...P.L].sort((a, b) => b.s - a.s)) { back = f.s; on = f; x.save(); within(u0 + f.x - f.w / 2, f.y, u0 + f.x + f.w / 2, f.y + f.h); picture(); x.restore(); }
   }
   x.restore(); l.map.needsUpdate = true;
 };
 const hidden = j => { // widest strip of picture lost beside a box edge, from the projector aimed at this wall
   const P = S.items.filter(i => i.type === 'projector' && !i.hidden && target(i) === j); if (!P.length) return null; let worst = 0; const rel = packed(j).rel, a = j.r * Math.PI / 180, n = new T.Vector3(Math.sin(a), 0, Math.cos(a)), r = new T.Vector3(Math.cos(a), 0, -Math.sin(a));
-  for (const i of P) { const {o} = facing(i); for (const s of [-1, 1]) for (const y of [0, j.h]) { const q = o.clone().sub(local(j, s * j.w / 2, y, j.d / 2)), z = Math.max(.05, q.dot(n)); worst = Math.max(worst, rel * Math.abs(q.dot(r)) / z, rel * Math.abs(q.y) / z); } } return {worst, name: P[0].name}; };
+  for (const i of P) { const {o} = facing(i); for (const s of [-1, 1]) for (const y of [0, j.h]) { const e = curl(j, s * j.w / 2, j.d / 2), up = new T.Vector3(0, 1, 0), N = n.clone().applyAxisAngle(up, e.a), q = o.clone().sub(local(j, e.x, y, e.z)), z = Math.max(.05, q.dot(N)); worst = Math.max(worst, rel * Math.abs(q.dot(r.clone().applyAxisAngle(up, e.a))) / z, rel * Math.abs(q.y) / z); } } return {worst, name: P[0].name}; };
 
 /* ---------- views ---------- */
 const VIEWS = [['3d', '3D'], ['front', 'Front'], ['side', 'Side'], ['plan', 'Plan'], ['eye', 'Audience view']];
@@ -371,7 +379,8 @@ const lip = all => { const v = Math.max(0, ...S.items.filter(i => (all || (edges
 const stand = k => {
   const {w, d} = S.room, f = Math.min(lip() + 1.2, d - 1), b = d - 1, c = (f + b) / 2, side = Math.max(0, w / 2 - 1), q = k === 'me' && watcher();
   eye = {spot: q || k !== 'me' ? k : 'mid', ...(q ? {x: q.x, y: q.y, z: q.z} : {x: k === 'left' ? -side : k === 'right' ? side : 0, y: 0, z: k === 'front' ? f : k === 'back' ? b : c})};
-  const t = new T.Vector3(0, Math.min(S.room.h * .4, 1.9), Math.min(1.5, eye.z / 3)), e = new T.Vector3(eye.x, eye.y + EYES, eye.z); if (eye.y) t.set(0, 1.2, eye.z > d / 2 ? 0 : d); // someone up on the stage looks out at the room, someone up at the back looks at the stage
+  const t = new T.Vector3(0, Math.min(S.room.h * .4, 1.9), Math.min(1.5, eye.z / 3)), e = new T.Vector3(eye.x, eye.y + EYES, eye.z); const C = S.items.filter(i => i.type === 'boxes' && i.bend > 0 && !i.hidden); if (C.length) t.set(C.reduce((a, i) => a + i.x, 0) / C.length, 1.9, C.reduce((a, i) => a + i.z, 0) / C.length); // a curved stage can sit off to one side: look at it
+  if (eye.y && Math.hypot(t.x - eye.x, t.z - eye.z) < 1.5) t.set(-t.x, 1.2, d); else if (eye.y && !C.length) t.set(0, 1.2, eye.z > d / 2 ? 0 : d); // someone up on the stage looks out at the room, someone up at the back looks at the stage
   cam.position.copy(e); ctl.target.copy(e).addScaledVector(t.sub(e).normalize(), .02);
 };
 const walk = (fwd, side) => { // steps follow the way you are looking and stop at the walls
@@ -409,8 +418,8 @@ const mark = () => {
   for (const [id, g] of meshes) g.visible = !(view === 'eye' && eye.spot === 'me' && watcher()?.id === id);
   const i = cur(); if (i && !i.hidden && view !== 'eye') {
     const col = show ? 0xffffff : 0x0a62d0, W = i.w / 2, H = i.h, D = i.d / 2, o = .18, line = (a, b, c) => { const s = segs([...a.toArray(), ...b.toArray()], c || col, {depthTest: false, transparent: true}); s.renderOrder = 9; gizmo.add(s); };
-    const b = segs([], col); b.geometry.dispose(); b.geometry = new T.EdgesGeometry(new T.BoxGeometry(i.w, i.h, i.d)); b.position.copy(local(i, 0, H / 2, 0)); b.rotation.y = i.r * Math.PI / 180; gizmo.add(b);
-    for (const j of mates(i)) if (!j.hidden) { const e = noPick(new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(j.w, j.h, j.d)), new T.LineBasicMaterial({color: col}))); e.position.set(j.x, j.y + j.h / 2, j.z); e.rotation.y = j.r * Math.PI / 180; gizmo.add(e); } // everything that will move is outlined
+    const b = segs([], col); b.geometry.dispose(); b.geometry = new T.EdgesGeometry(shell(i), 20); b.position.copy(local(i, 0, H / 2, 0)); b.rotation.y = i.r * Math.PI / 180; gizmo.add(b);
+    for (const j of mates(i)) if (!j.hidden) { const e = noPick(new T.LineSegments(new T.EdgesGeometry(shell(j), 20), new T.LineBasicMaterial({color: col}))); e.position.set(j.x, j.y + j.h / 2, j.z); e.rotation.y = j.r * Math.PI / 180; gizmo.add(e); } // everything that will move is outlined
     if (i.type !== 'person' && !also.size) {
       line(local(i, -W, 0, D + o), local(i, W, 0, D + o)); if (view !== 'side') tag(local(i, 0, 0, D + o), m(i.w));
       line(local(i, W + o, 0, D), local(i, W + o, H, D)); if (view !== 'plan') tag(local(i, W + o, H / 2, D), m(i.h));
@@ -514,7 +523,7 @@ const chrome = () => {
   for (const i of S.items) if (!i.hidden) { const e = edges(i), t = .005; if (e.y1 > R.h + t) bad.push([i, `${i.name} is ${fmt(e.y1 - R.h)} above the ceiling`]); else if (e.x0 < -R.w / 2 - t || e.x1 > R.w / 2 + t || e.z0 < -t || e.z1 > R.d + t) bad.push([i, `${i.name} goes through a wall`]); }
   // floor taken: 25 cm squares covered by anything under head height
   const c = .25, solid = S.items.filter(i => !i.hidden && i.type !== 'crowd' && i.type !== 'person' && i.y < 2).map(i => ({...edges(i), i, q: i.r * Math.PI / 180}));
-  const nx = Math.ceil(R.w / c), nz = Math.ceil(R.d / c); if (nx * nz < 90000) for (let a = 0; a < nx; a++) for (let b = 0; b < nz; b++) { const x = -R.w / 2 + (a + .5) * c, z = (b + .5) * c; if (solid.some(s => { if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) return false; const X = x - s.i.x, Z = z - s.i.z; return Math.abs(X * Math.cos(s.q) - Z * Math.sin(s.q)) <= s.i.w / 2 && Math.abs(X * Math.sin(s.q) + Z * Math.cos(s.q)) <= s.i.d / 2; })) used++; }
+  const nx = Math.ceil(R.w / c), nz = Math.ceil(R.d / c); if (nx * nz < 90000) for (let a = 0; a < nx; a++) for (let b = 0; b < nz; b++) { const x = -R.w / 2 + (a + .5) * c, z = (b + .5) * c; if (solid.some(s => { if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) return false; const X = x - s.i.x, Z = z - s.i.z; if (s.i.bend > 0) { const u = X * Math.cos(s.q) - Z * Math.sin(s.q), v = X * Math.sin(s.q) + Z * Math.cos(s.q), q = arc(s.i), w = s.i.d / 2 + q - v, r = Math.hypot(u, w); return r >= q && r <= q + s.i.d && Math.abs(Math.atan2(u, w)) <= s.i.bend * Math.PI / 360; } return Math.abs(X * Math.cos(s.q) - Z * Math.sin(s.q)) <= s.i.w / 2 && Math.abs(X * Math.sin(s.q) + Z * Math.cos(s.q)) <= s.i.d / 2; })) used++; }
   const freeA = Math.max(0, R.w * R.d - used * c * c); $('space').textContent = `About ${Math.round(freeA)} m² of floor is left clear` + (S.guests ? `, ${(freeA / S.guests).toFixed(1)} m² for each of ${S.guests} guests.` : '.');
   $('checks').replaceChildren(...bad.slice(0, 8).map(([i, t]) => el('p', {className: 'bad', textContent: t + '.'})));
 };
@@ -666,7 +675,7 @@ const start = hot => {
   $('name').oninput = e => { S.name = e.target.value || 'Stage'; }; $('name').onchange = () => { commit(); $('name').value = S.name; };
   $('many').onclick = () => several(!many); $('all').onclick = everything;
   $('undo').onclick = () => step(past, future); $('redo').onclick = () => step(future, past); $('save').onclick = save; $('open').onclick = () => $('file').click(); $('file').onchange = e => { read(e.target.files[0]); e.target.value = ''; }; $('pic').onclick = () => gl && picture(); $('kit').onclick = kit;
-  $('new').onclick = () => { const b = (t, f, c = '') => el('button', {textContent: t, className: c, onclick: () => { $('dlg').close(); saved = null; swap(f(), 'New design started. Undo brings back the last one.'); }}); dialog('Start a new design', [el('p', {textContent: 'Your current design is replaced. Save it to a file first if you want to keep it.'})], [b('Cardboard stage', cardboard, 'main'), b('Portal stage layout', portal), b('Evolve Arts studio', studio), b('Caliente Mega Room', caliente), b('PORT37', port37), b('Cardboard stage in PORT37', port37stage), b('Empty room', blank)]); };
+  $('new').onclick = () => { const b = (t, f, c = '') => el('button', {textContent: t, className: c, onclick: () => { $('dlg').close(); saved = null; swap(f(), 'New design started. Undo brings back the last one.'); }}); dialog('Start a new design', [el('p', {textContent: 'Your current design is replaced. Save it to a file first if you want to keep it.'})], [b('Cardboard stage', cardboard, 'main'), b('Portal stage layout', portal), b('Evolve Arts studio', studio), b('Caliente Mega Room', caliente), b('PORT37', port37), b('Curved stage in PORT37', port37stage), b('Empty room', blank)]); };
   for (const b of $('tabs').children) b.onclick = () => tab(b.dataset.t);
   addEventListener('dragover', e => { e.preventDefault(); box.classList.add('drop'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) box.classList.remove('drop'); }); addEventListener('drop', e => { e.preventDefault(); box.classList.remove('drop'); read(e.dataTransfer.files[0]); });
   addEventListener('keydown', e => {
