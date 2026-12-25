@@ -26,6 +26,7 @@ const TYPES = {
   barrier:  {label: 'Crowd barrier', w: 3, h: 1.1, d: .5, color: '#9a9a96'},
   crowd:    {label: 'Guests', w: 10, h: PERSON, d: 8, color: '#8d8d88', flat: 1, extra: [['n', 'People', 1, 1000, 1, 200]]},
   pillar:   {label: 'Venue pillar', w: .5, h: 5, d: .5, color: '#a9a9a4'},
+  fixture:  {label: 'Venue fixture', w: .9, h: 2.1, d: .06, color: '#3b3f3e'},
   block:    {label: 'Plain block', w: 1, h: 1, d: 1, color: '#8d8d88'}
 };
 const SCREENS = {led: 1, tower: 1};
@@ -62,6 +63,21 @@ const cardboard = () => { // four 4 × 2.6 m walls of boxes in one line, wings t
   const wx = X(4 + 2 * Math.cos(Q) - 8 * Math.sin(Q)), pz = X(front + 7.7); [[-wx, -145, 1.7, 7.97, 13.4], [-2, 180, 1.65, 7.69, 13.9], [2, 180, 1.65, 7.69, 13.9], [wx, 145, 1.7, 7.97, 13.4]].forEach(([x, r, ratio, dist, tilt], k) => items.push(make('projector', {name: `Projector ${k + 1}`, x, y: 3.9, z: pz, r, ratio, dist, tilt})));
   items.push(make('truss', {name: 'Projector truss', w: 6, y: 4.15, z: pz}), make('speaker', {name: 'Speakers left', x: -7.4, z: 6.5}), make('speaker', {name: 'Speakers right', x: 7.4, z: 6.5}), make('crowd', {name: 'Guests', w: 12, d: 11, z: 13.5, hidden: true}));
   return {name: 'Portal cardboard stage', room: {w: 16, d: 20, h: 5}, guests: 200, snap: .1, items};
+};
+
+const studio = () => { // Evolve Arts dance studio, Singapore. Sizes are estimates read off the listing photos, taking each exit door as 0.9 × 2.1 m. The black curtain end is the back wall
+  const W = 4.9, D = 10.5, H = 4, L = -W / 2, items = [make('person', {name: '1.6 m person', x: .6, z: 6})];
+  const fx = (name, w, h, d, x, y, z, color, o = {}) => items.push(make('fixture', {name, w, h, d, x, y, z, color, locked: true, ...o}));
+  fx('Exit door, curtain end', .95, 2.1, .06, L + .03, 0, .63, '#3b3f3e', {r: 90}); fx('Exit sign, curtain end', .35, .15, .06, L + .03, 2.3, .63, '#19c37d', {r: 90});
+  fx('Exit door, cabinet end', .9, 2.1, .06, L + .85, 0, D - .03, '#3b3f3e'); fx('Exit sign, cabinet end', .35, .15, .06, L + .85, 2.3, D - .03, '#19c37d');
+  fx('Cabinets', 2.8, 1.8, .55, W / 2 - .3 - 1.4, 0, D - .275, '#e9e7e1');
+  fx('Black curtain', 2, 3.6, .04, 0, 0, .02, '#111110'); fx('Black box at the ceiling', .75, .37, .3, 0, 3.63, .15, '#111110');
+  for (let k = 0; k < 4; k++) fx(`Mirror on wheels ${k + 1}`, 1.2, 1.93, .08, -1.8 + k * 1.2, 0, .1, '#cfd6d9', {locked: false});
+  [8.13, 5.17, 2.17].forEach((z, k) => fx(`Blue acoustic panel ${k + 1}`, 1.3, 1.3, .05, L + .025, 1.8, z, '#1f2fbf', {r: 90}));
+  fx('Window ledge', D, 1.2, .3, W / 2 - .15, 0, D / 2, '#dcdcd6', {r: 90});
+  [2, 5.2, 8.5].forEach((z, k) => fx(`Blue window curtain ${k + 1}`, 1.5, 1.6, .06, W / 2 - .03, 1.5, z, '#2a4fd0', {r: 90}));
+  [3.5, 7.5].forEach((z, k) => fx(`Air-con ${k + 1}`, .9, .3, .25, W / 2 - .125, 3.4, z, '#f1f1ee', {r: 90}));
+  return {name: 'Evolve Arts dance studio (estimate)', room: {w: W, d: D, h: H}, guests: 30, snap: .1, items};
 };
 
 /* ---------- reading a saved design ---------- */
@@ -333,7 +349,7 @@ const go = v => {
   ortho.zoom = 1;
   if (v === 'eye') stand(eye.spot || 'mid');
   else { ctl.target.copy(c); cam.position.copy(c); if (v === 'front') cam.position.z += 100; if (v === 'side') cam.position.x += 100; if (v === 'plan') cam.position.y += 100;
-    if (v === '3d') { const k = Math.max(1, 1.15 / (box.clientWidth / box.clientHeight || 1)); ctl.target.set(0, h * .4, d * .17); cam.position.set(w * .42 * k, h * 1.12 * k, d * .17 + Math.max(w, d * .7) * .86 * k); } }
+    if (v === '3d') { const k = Math.max(1, 1.15 / (box.clientWidth / box.clientHeight || 1)); if (d > w * 1.5) { ctl.target.set(0, h * .3, d * .45); cam.position.set(Math.max(w, d * .6) * k, d * .7 * k, d * (.45 + .75 * k)); } else { ctl.target.set(0, h * .4, d * .17); cam.position.set(w * .42 * k, h * 1.12 * k, d * .17 + Math.max(w, d * .7) * .86 * k); } } }
   sun.castShadow = !flat; S.items.forEach(i => i.type === 'canopy' && build(i)); size(); ctl.update(); for (const b of $('views').children) if (b.dataset.v) b.setAttribute('aria-pressed', b.dataset.v === v);
   pov();
 };
@@ -575,11 +591,11 @@ const picture = async () => {
   gl.setPixelRatio(Math.min(2, devicePixelRatio)); sel = s; mark(); const r = await give(slug() + '-' + (view === 'eye' ? 'audience' : view) + '.png', await new Promise(r => c.toBlob(r, 'image/png'))); toast(r === 'ok' ? 'Picture of this view saved.' : 'The picture wasn’t saved.');
 };
 const kit = () => {
-  const G = new Map(); for (const i of S.items) if (!i.hidden && !['person', 'crowd', 'pillar'].includes(i.type)) { const n = SCREENS[i.type] ? `${cabs(i).n} cabinets, ${cabs(i).px} × ${cabs(i).py} px` : i.type === 'projector' ? `Throw ratio ${i.ratio}, image ${m(i.dist / i.ratio)} wide` : '', k = [TYPES[i.type].label, r2(i.w), r2(i.h), r2(i.d), n].join('|'), g = G.get(k) || {q: 0, t: TYPES[i.type].label, s: `${r2(i.w)} × ${r2(i.h)} × ${r2(i.d)}`, n, a: []}; g.q++; g.a.push(i.name); G.set(k, g); }
+  const G = new Map(); for (const i of S.items) if (!i.hidden && !['person', 'crowd', 'pillar', 'fixture'].includes(i.type)) { const n = SCREENS[i.type] ? `${cabs(i).n} cabinets, ${cabs(i).px} × ${cabs(i).py} px` : i.type === 'projector' ? `Throw ratio ${i.ratio}, image ${m(i.dist / i.ratio)} wide` : '', k = [TYPES[i.type].label, r2(i.w), r2(i.h), r2(i.d), n].join('|'), g = G.get(k) || {q: 0, t: TYPES[i.type].label, s: `${r2(i.w)} × ${r2(i.h)} × ${r2(i.d)}`, n, a: []}; g.q++; g.a.push(i.name); G.set(k, g); }
   const B = new Map(); for (const i of S.items) if (!i.hidden && i.type === 'boxes') for (const [k, q] of sizes(i)) { const b = B.get(k) || {q: 0, a: new Set()}; b.q += q; b.a.add(i.name); B.set(k, b); }
   const rows = [...G.values()].map(g => [g.q, g.t, g.s, g.n, [...new Set(g.a)].join(', ')]).concat([...B].sort((a, b) => b[1].q - a[1].q).map(([k, b]) => [b.q, 'Cardboard box', k.split(' × ').map(v => v / 100).join(' × '), 'Closed, plain side out', [...b.a].join(', ')])), H = ['Qty', 'Item', 'Width × height × depth (m)', 'Each', 'Used for'], tsv = [H, ...rows].map(r => r.join('\t')).join('\n');
   const tr = (r, t) => el('tr', {}, ...r.map(c => el(t, {textContent: c}))), area = el('textarea', {value: tsv, readOnly: true, hidden: true});
-  dialog('Kit list', rows.length ? [el('p', {className: 'note', textContent: 'Everything showing in the design. Hidden items, people and venue pillars are left out.'}), el('div', {className: 'scroll'}, el('table', {}, el('thead', {}, tr(H, 'th')), el('tbody', {}, ...rows.map(r => tr(r, 'td'))))), area] : [el('p', {textContent: 'Nothing on the stage yet. Add something first.'})], rows.length ? [el('button', {className: 'main', textContent: 'Copy for a spreadsheet', onclick: () => { area.hidden = false; copyText(tsv, area); }})] : []);
+  dialog('Kit list', rows.length ? [el('p', {className: 'note', textContent: 'Everything showing in the design. Hidden items, people and the venue’s own pillars and fixtures are left out.'}), el('div', {className: 'scroll'}, el('table', {}, el('thead', {}, tr(H, 'th')), el('tbody', {}, ...rows.map(r => tr(r, 'td'))))), area] : [el('p', {textContent: 'Nothing on the stage yet. Add something first.'})], rows.length ? [el('button', {className: 'main', textContent: 'Copy for a spreadsheet', onclick: () => { area.hidden = false; copyText(tsv, area); }})] : []);
 };
 
 /* ---------- wiring ---------- */
@@ -605,7 +621,7 @@ const start = hot => {
   $('name').oninput = e => { S.name = e.target.value || 'Stage'; }; $('name').onchange = () => { commit(); $('name').value = S.name; };
   $('many').onclick = () => several(!many); $('all').onclick = everything;
   $('undo').onclick = () => step(past, future); $('redo').onclick = () => step(future, past); $('save').onclick = save; $('open').onclick = () => $('file').click(); $('file').onchange = e => { read(e.target.files[0]); e.target.value = ''; }; $('pic').onclick = () => gl && picture(); $('kit').onclick = kit;
-  $('new').onclick = () => { const b = (t, f, c = '') => el('button', {textContent: t, className: c, onclick: () => { $('dlg').close(); saved = null; swap(f(), 'New design started. Undo brings back the last one.'); }}); dialog('Start a new design', [el('p', {textContent: 'Your current design is replaced. Save it to a file first if you want to keep it.'})], [b('Cardboard stage', cardboard, 'main'), b('Portal stage layout', portal), b('Empty room', blank)]); };
+  $('new').onclick = () => { const b = (t, f, c = '') => el('button', {textContent: t, className: c, onclick: () => { $('dlg').close(); saved = null; swap(f(), 'New design started. Undo brings back the last one.'); }}); dialog('Start a new design', [el('p', {textContent: 'Your current design is replaced. Save it to a file first if you want to keep it.'})], [b('Cardboard stage', cardboard, 'main'), b('Portal stage layout', portal), b('Evolve Arts studio', studio), b('Empty room', blank)]); };
   for (const b of $('tabs').children) b.onclick = () => tab(b.dataset.t);
   addEventListener('dragover', e => { e.preventDefault(); box.classList.add('drop'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) box.classList.remove('drop'); }); addEventListener('drop', e => { e.preventDefault(); box.classList.remove('drop'); read(e.dataTransfer.files[0]); });
   addEventListener('keydown', e => {

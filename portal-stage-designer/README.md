@@ -25,6 +25,7 @@ A 3D planner for the Portal stage. Everything is in metres, and a yellow 1.6 m p
 | Match left and right | **Mirror copy** |
 | Build a block wall | **Row of 4 blocks** adds four 4 × 2.6 m blocks edge to edge. Pick **1**, **2**, **3** or **4** to move and turn one block, or **Whole row** for all of them |
 | Start from the cardboard stage | **New**, then **Cardboard stage**: four 4 × 2.6 m walls of boxes on a 0.8 m deck, one projector each. The DJ stands inside the wall, with boxes in front to 1 m and nothing projected behind |
+| Start in the Evolve Arts dance studio | **New**, then **Evolve Arts studio**: a 4.9 × 10.5 m room with a 4 m ceiling, its two exit doors, mirrors, cabinets and window ledge. Sizes are estimated from photos, taking each exit door as 0.9 × 2.1 m, so measure on site before building |
 | Cut an opening for a DJ | Select a cardboard wall and set **Opening width**, how far **right of middle** it sits, and the height it **starts at** |
 | Turn plain blocks into cardboard | Select them, press **Make it cardboard**. **Depth range** sets how far box fronts differ, **Arrangement no.** reshuffles the boxes |
 | See the projection | **Show lighting**, then **Tunnel** or **Test grid**. Box edges, the DJ and the booth cast true shadows |
