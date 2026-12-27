@@ -7,6 +7,7 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), r2 = v => Math.round(v * 100) / 100, m = v => r2(v).toFixed(2) + ' m';
 
 /* ---------- what can be added ---------- */
+const LOOKS = ['Painted concrete, 07-B', 'Rusty metal sheets', 'Graffiti boards', 'Weathered frame', 'Camo netting'];
 // fixed: size can't change. extra: [key, label, min, max, step, default]
 const TYPES = {
   person:   {label: '1.6 m person', w: .5, h: PERSON, d: .3, color: '#ffe600', fixed: 1},
@@ -21,7 +22,8 @@ const TYPES = {
   light:    {label: 'Moving light', w: .4, h: .6, d: .4, color: '#ffffff', extra: [['tilt', 'Tilt down (°)', -90, 90, 5, 25]]},
   projector:{label: 'Projector', w: .5, h: .2, d: .5, color: '#ffffff', extra: [['ratio', 'Throw ratio', .2, 10, .1, 1.2], ['dist', 'Distance to image (m)', .5, 40, .5, 8], ['tilt', 'Tilt down (°)', -90, 90, 1, 8]]},
   boxes:    {label: 'Cardboard wall', w: 4, h: 2.6, d: .6, color: '#c79a63', extra: [['relief', 'Depth range (m)', 0, .6, .05, .15], ['big', 'Largest box (m)', .4, 1.2, .2, .8], ['crest', 'Uneven top (m)', 0, 1, .2, .2], ['seed', 'Arrangement no.', 1, 999, 1, 1], ['gap', 'Opening width (m)', 0, 20, .2, 0], ['gapx', 'Opening, right of middle', -60, 60, .2, 0], ['gapy', 'Opening starts at (m)', 0, 20, .2, 1], ['bend', 'Curve towards guests (°)', 0, 180, 2.5, 0]]},
-  screen:   {label: 'Projection surface', w: 4, h: 2.5, d: .05, color: '#f4f4f1'},
+  screen:   {label: 'Projection surface', w: 4, h: 2.5, d: .05, color: '#f4f4f1', extra: [['worn', 'Surface', 1, 2, 1, 1, ['Clean', 'Weathered']]]},
+  scenery:  {label: 'Painted scenery', w: 2, h: 2, d: .4, color: '#ffffff', extra: [['look', 'Look', 1, LOOKS.length, 1, 1, LOOKS], ['seed', 'Pattern no.', 1, 999, 1, 1]]},
   ring:     {label: 'Gold ring and door', w: 2.4, h: 2.4, d: .15, color: '#e0a526'},
   barrier:  {label: 'Crowd barrier', w: 3, h: 1.1, d: .5, color: '#9a9a96'},
   crowd:    {label: 'Guests', w: 10, h: PERSON, d: 8, color: '#8d8d88', flat: 1, extra: [['n', 'People', 1, 1000, 1, 200]]},
@@ -130,6 +132,26 @@ const port37stage = () => { // a quarter circle of cardboard in PORT37, from the
   add('speaker', {name: 'Speakers left', x: .2, z: .8, w: .5, h: 1.8, d: .5, r: -20}); add('speaker', {name: 'Speakers right', x: 4.5, z: 4.75, w: .5, h: 1.8, d: .5, r: -70});
   add('crowd', {name: 'Guests, up against the stage', x: .7, w: 5, d: 3.8, z: 4.1, n: 55, hidden: true}); add('crowd', {name: 'Guests, under the mezzanine', x: 1, w: 6.6, d: 2.1, z: 7.6, n: 45, hidden: true});
   return {...S37, name: 'Curved cardboard stage in PORT37', guests: 100, items};
+};
+
+const port37set = () => { // the shack and billboard from the user's photo of PORT37, measured off it with the venue's own mezzanine legs for scale: a 4.05 m wall set 14° off square in front of the hanging container, screen above, scenery below. Good to about 10 cm
+  const S37 = port37(), items = S37.items.filter(i => i.type !== 'person'), n4 = v => Math.round(v * 1e4) / 1e4, add = (type, o) => items.push(make(type, o)), R = -104, A = R * Math.PI / 180;
+  const on = (along, out) => ({x: n4(3.59 + along * Math.cos(A) + out * Math.sin(A)), z: n4(1.7 - along * Math.sin(A) + out * Math.cos(A)), r: R}); // metres along the wall from its end by the LED wall, and out in front of it
+  items.find(i => i.type === 'led').color = '#121416'; // the house LED wall is off
+  const arm = items.find(i => i.name === 'Folding arm 8'); arm.x = .8; arm.name = 'Folding arm 8, slid clear of the beam';
+  add('person', {name: '1.6 m person', x: 1.55, z: 5.55, r: -104});
+  add('scenery', {name: 'Shack 07-B, painted concrete', ...on(1.015, -.16), w: 2.03, h: 1.92, d: .42, look: 1, seed: 7, g: 'shack'}); add('scenery', {name: 'Shack 07-B, rusty sheets', ...on(3.04, -.15), w: 2.02, h: 1.92, d: .6, look: 2, seed: 5, g: 'shack'});
+  add('block', {name: 'Ledge under the screen', ...on(2, -.1), y: 1.92, w: 4.2, h: .16, d: .62, color: '#5b5146'});
+  add('screen', {name: 'Projection screen', ...on(1.99, .01), y: 2.21, w: 3.66, h: 1.41, d: .05, color: '#e6dcc6', worn: 2}); add('scenery', {name: 'Screen frame', ...on(1.99, .02), y: 2.08, w: 3.92, h: 1.67, d: .12, look: 4, seed: 3});
+  add('scenery', {name: 'Netting, by the LED wall', ...on(-.3, -.5), w: .7, h: 3.9, d: .2, look: 5, seed: 2}); add('scenery', {name: 'Netting, above the screen', ...on(1.1, -.3), y: 3.3, w: 2.4, h: .75, d: .2, look: 5, seed: 6});
+  add('scenery', {name: 'Graffiti boards behind the rail', x: -.1, y: 2.62, z: 6.6, r: 180, w: 6.8, h: 1.55, d: .08, look: 3, seed: 11});
+  add('block', {name: 'Pallet stack', x: 1.55, z: 8.05, w: 1.7, h: .95, d: 1, color: '#9a7a58'}); add('block', {name: 'Flight case', x: -1.6, z: 8.45, w: 1.3, h: .5, d: .5, color: '#1d1d1c'});
+  // not in the photo: one projector square on to the screen at the 6.3 m minimum, on the VJ's 1 × 1 m tower
+  const lens = on(1.99, 6.335), Y = 3, D = Y - 2.915, back = on(1.99, 6.585); add('projector', {name: 'Projector, for the screen', ...back, y: Y - .1, r: 76, ratio: 1.36, dist: n4(Math.hypot(6.3, D)), tilt: n4(Math.atan2(D, 6.3) * 180 / Math.PI)});
+  const tx = n4(lens.x - .55), tz = lens.z; for (const [n, a, b] of [['1', -.45, -.45], ['2', .45, -.45], ['3', -.45, .45], ['4', .45, .45]]) add('truss', {name: `Tower leg ${n}`, x: n4(tx + a), z: n4(tz + b), w: .1, h: 2.8, d: .1}); for (const [n, b] of [['front', -.45], ['back', .45]]) add('truss', {name: `Tower top, ${n}`, x: tx, z: n4(tz + b), y: 2.8, w: 1, h: .1, d: .1});
+  add('booth', {name: 'VJ table', x: n4(tx + .3), z: tz, w: .7, h: 1, d: .3, r: 90}); add('person', {name: '1.6 m VJ', x: n4(tx - .1), z: tz, r: 90});
+  add('crowd', {name: 'Guests, facing the screen', x: .1, z: 3.6, w: 5.2, d: 3.6, n: 55, hidden: true}); add('crowd', {name: 'Guests, under the mezzanine', x: -1.2, w: 4.2, d: 1.4, z: 7.3, n: 25, hidden: true});
+  return {...S37, name: 'Shack and screen in PORT37', guests: 100, items};
 };
 
 /* ---------- reading a saved design ---------- */
@@ -281,6 +303,15 @@ const BUILD = {
   barrier(g, i) { const c = mat(i.color); cube(g, i.w, .05, .05, 0, i.h - .05, i.d / 2 - .03, c); cube(g, i.w, .03, i.d, 0, 0, 0, c); const n = clamp(Math.round(i.w / .15), 1, 200); for (let k = 0; k <= n; k++) cube(g, .02, i.h - .05, .02, (i.w - .02) * (k / n - .5), 0, i.d / 2 - .03, c); proxy(g, i); },
   block(g, i) { BUILD.any(g, i); const e = noPick(new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(i.w, i.h, i.d)), new T.LineBasicMaterial({color: show ? 0x77776f : 0x2a2a28}))); e.position.y = i.h / 2; g.add(e); },
   fixture(g, i) { if (!i.clear) return BUILD.any(g, i); cube(g, i.w, i.h, i.d, 0, 0, 0, mat(i.color, {transparent: true, opacity: .4, depthWrite: false})).castShadow = false; }, // clear: a deck overhead, drawn see-through so the floor under it stays visible
+  screen(g, i) { cube(g, i.w, i.h, i.d, 0, 0, 0, i.worn >= 1.5 ? [0, 1, 2, 3, 4, 5].map(k => mat(i.color, k === 4 ? {map: wear(i.w, i.h)} : {})) : mat(i.color)); },
+  scenery(g, i) { // white leaves the paint as it is; any other colour tints it
+    const look = clamp(Math.round(i.look), 1, LOOKS.length), key = [look, i.seed, r2(i.w), r2(i.h)].join('|'); let P = PARTS.get(key); const map = art(key, i.w, i.h, x => { P = FACE[look](x, i.w, i.h, dice(i.seed)) || []; PARTS.set(key, P); }), side = c => mat(new T.Color(c).multiply(new T.Color(i.color)));
+    if (look === 5) { const G = new T.PlaneGeometry(i.w, i.h, 48, 8), p = G.attributes.position; for (let k = 0; k < p.count; k++) p.setZ(k, i.d / 2 * Math.sin(p.getX(k) * 11 + i.seed) * (.4 + .6 * (.5 - p.getY(k) / i.h))); G.computeVertexNormals(); const o = new T.Mesh(G, mat(i.color, {map, transparent: true, side: T.DoubleSide, depthWrite: false})); o.position.y = i.h / 2; g.add(o); return; }
+    if (look === 4) { const b = Math.min(.13, i.w / 4, i.h / 4), M = () => mat(i.color, {map}); cube(g, i.w, b, i.d, 0, 0, 0, M()); cube(g, i.w, b, i.d, 0, i.h - b, 0, M()); for (const s of [-1, 1]) cube(g, b, i.h - b * 2, i.d, s * (i.w - b) / 2, b, 0, M()); return; }
+    const edge = side(['', '#9c8f78', '#4a2b1a', '#8a5c31'][look]), out = P.length ? Math.min(.1, i.d * .5) : 0, front = (x, y, w, h) => { const m = mat(i.color, {map}), G = new T.BoxGeometry(w, h, 1), u = G.attributes.uv, a = x / i.w, b = (x + w) / i.w, t = 1 - y / i.h, l = 1 - (y + h) / i.h; [[a, t], [b, t], [a, l], [b, l]].forEach((q, k) => u.setXY(16 + k, ...q)); return new T.Mesh(G, [edge, edge, edge, edge, m, edge]); };
+    const put = (x, y, w, h, z0, z1) => { const o = front(x, y, w, h); o.scale.z = z1 - z0; o.position.set(x + w / 2 - i.w / 2, i.h - y - h / 2, (z0 + z1) / 2); o.castShadow = o.receiveShadow = true; g.add(o); }, f = i.d / 2 - out;
+    if (look !== 3) put(0, 0, i.w, i.h, -i.d / 2, f); for (const [x, y, w, h, t] of P) put(x, y, w, h, look === 3 ? -i.d / 2 : f - .005, f + Math.min(out, t)); // the box's front is its furthest part
+  },
   any(g, i) { cube(g, i.w, i.h, i.d, 0, 0, 0, mat(i.color)); }
 };
 const half = i => { const a = i.r * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); return [i.w / 2 * c + i.d / 2 * s, i.w / 2 * s + i.d / 2 * c]; };
@@ -323,6 +354,64 @@ const buildRoom = () => {
   const R = Math.max(w, d) * .75; sun.position.set(w * .35, h + R, d * .9); sun.target.position.set(0, 0, d / 2);
   Object.assign(sun.shadow.camera, {left: -R, right: R, top: R, bottom: -R, near: .1, far: R * 4}); sun.shadow.camera.updateProjectionMatrix(); draw();
 };
+
+/* ---------- painted scenery: every surface is drawn on a canvas, in metres from its top left corner ---------- */
+const ART = new Map(), PARTS = new Map(); // PARTS: what stands proud of each painted front
+const dice = s => { let q = (Math.floor(s) * 7919 + 13) >>> 0; const f = () => { q = (q + 0x6D2B79F5) >>> 0; let t = Math.imul(q ^ q >>> 15, 1 | q); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; f.in = (a, b) => a + (b - a) * f(); f.of = L => L[Math.floor(f() * L.length)]; return f; };
+const art = (key, w, h, paint) => { // drawn once per look and size, then shared
+  let t = ART.get(key); if (t) { ART.delete(key); ART.set(key, t); return t; }
+  const k = Math.min(200, 2048 / Math.max(w, h)), c = el('canvas', {width: Math.max(2, Math.round(w * k)), height: Math.max(2, Math.round(h * k))}), x = c.getContext('2d'); x.scale(k, k); paint(x); t = new T.CanvasTexture(c); t.anisotropy = 8; ART.set(key, t);
+  if (ART.size > 48) { const [o, v] = ART.entries().next().value; ART.delete(o); v.dispose(); } return t;
+};
+const PEN = {
+  area(x, X, Y, w, h, f) { x.save(); x.beginPath(); x.rect(X, Y, w, h); x.clip(); f(); x.restore(); },
+  stain(x, X, Y, r, c, a) { const g = x.createRadialGradient(X, Y, 0, X, Y, r); g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(.55, `rgba(${c},${a * .5})`); g.addColorStop(1, `rgba(${c},0)`); x.fillStyle = g; x.fillRect(X - r, Y - r, r * 2, r * 2); },
+  run(x, X, Y, w, l, c, a) { const g = x.createLinearGradient(0, Y, 0, Y + l); g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(1, `rgba(${c},0)`); x.fillStyle = g; x.fillRect(X, Y, w, l); }, // a dirty drip
+  grime(x, w, h, R, n, c = '70,48,28') { for (let k = 0; k < n * w * h; k++) PEN.stain(x, R() * w, R() * h, R.in(.04, .3), c, R.in(.03, .16)); for (let k = 0; k < n * w; k++) PEN.run(x, R() * w, R() * h * .7, R.in(.006, .03), R.in(.15, .7), c, R.in(.08, .35)); },
+  sheet(x, X, Y, w, h, kind, R) { // one corrugated metal sheet
+    PEN.area(x, X, Y, w, h, () => {
+      x.fillStyle = {rust: '#8f4a22', brown: '#6f3a20', amber: '#b9792a', zinc: '#a3aaa0'}[kind]; x.fillRect(X, Y, w, h);
+      for (let k = 0; k < 26 * w * h + 4; k++) PEN.stain(x, X + R() * w, Y + R() * h, R.in(.05, .24), kind === 'zinc' ? R.of(['140,66,26', '196,200,190', '120,124,116']) : R.of(['58,26,14', '196,104,40', '122,54,24', '206,150,70']), R.in(.12, .42));
+      if (kind === 'zinc') for (let k = 0; k < 5 * w + 2; k++) PEN.run(x, X + R() * w, Y, R.in(.02, .08), h * R.in(.3, 1), '134,60,24', R.in(.3, .7));
+      const s = .05; for (let a = X - R() * s; a < X + w; a += s) { const g = x.createLinearGradient(a, 0, a + s, 0); g.addColorStop(0, 'rgba(0,0,0,.42)'); g.addColorStop(.35, 'rgba(255,240,215,.2)'); g.addColorStop(.65, 'rgba(255,240,215,.04)'); g.addColorStop(1, 'rgba(0,0,0,.42)'); x.fillStyle = g; x.fillRect(a, Y, s, h); }
+      PEN.run(x, X, Y, w, .05, '20,10,5', .5); x.fillStyle = 'rgba(25,12,6,.55)'; x.fillRect(X, Y + h - .02, w, .02);
+    }); }
+};
+const FACE = { // the painted front of each look; each returns the parts that stand proud: [left, top, width, height, how far]
+  1(x, w, h, R) { // measured off the photo at 2.03 × 1.92 m, then stretched to fit
+    const sx = w / 2.03, sy = h / 1.92, at = (l, b, r, t) => [l * sx, h - t * sy, (r - l) * sx, (t - b) * sy];
+    x.fillStyle = '#d9cdb2'; x.fillRect(0, 0, w, h); for (let k = 0; k < 30 * w * h; k++) PEN.stain(x, R() * w, R() * h, R.in(.08, .4), R.of(['240,230,205', '178,160,128', '205,190,160']), R.in(.1, .35));
+    const band = at(0, .9, 2.03, 1.24); x.fillStyle = '#c4522c'; x.fillRect(...band); for (let k = 0; k < 60 * w; k++) PEN.stain(x, R() * w, band[1] + R() * band[3], R.in(.01, .06), '217,205,178', R.in(.2, .8));
+    x.fillStyle = 'rgba(60,45,30,.55)'; for (const a of [.62, 1.12, 1.62]) x.fillRect(a * sx, 0, .012, h); for (const b of [.62, 1.42]) x.fillRect(0, h - b * sy, w, .012);
+    PEN.grime(x, w, h, R, 9); PEN.run(x, 0, 0, w, .3, '50,36,24', .45);
+    x.save(); x.fillStyle = '#b5391f'; x.font = `800 1px "Hanken Grotesk",Impact,sans-serif`; const [a, b, c, d] = at(.45, 1.47, 1, 1.69); x.translate(a, b + d); x.scale(c / x.measureText('07-B').width, d / .72); x.fillText('07-B', 0, 0); x.restore(); x.fillStyle = 'rgba(217,205,178,.9)'; for (const s of [.515, .925]) x.fillRect(s * sx, b, .014, d); // stencil bridges
+    const S = [['rust', .39, .62, .75, 1.44], ['zinc', .75, .62, 1.09, 1.45], ['rust', 1.22, .78, 1.58, 1.49], ['brown', 1.58, .95, 1.9, 1.49], ['rust', 1.22, 0, 1.5, .78], ['zinc', 1.45, .3, 1.7, .78], ['amber', 1.62, .48, 1.9, .95], ['zinc', 1.5, .02, 1.92, .5]].map(([k, ...q], n) => { const r = at(...q); PEN.sheet(x, ...r, k, R); return [...r, .02 + n % 3 * .012]; });
+    const v = at(.5, .08, 1.06, .57); x.fillStyle = '#54412f'; x.fillRect(...v); for (const s of [0, 1]) for (let k = 0; k < 7; k++) { const X = v[0] + v[2] * (.05 + s * .48), Y = v[1] + v[3] * (.08 + k * .123); x.fillStyle = '#17110c'; x.fillRect(X, Y, v[2] * .42, v[3] * .08); x.fillStyle = '#8a735a'; x.fillRect(X, Y + v[3] * .075, v[2] * .42, v[3] * .03); }
+    const e = at(.24, .82, .39, 1.07); x.fillStyle = '#6d6a63'; x.fillRect(...e); x.fillStyle = '#22211e'; x.fillRect(e[0] + e[2] * .2, e[1] + e[3] * .15, e[2] * .6, e[3] * .4); x.fillStyle = '#c9c4b6'; x.fillRect(e[0] + e[2] * .3, e[1] + e[3] * .62, e[2] * .4, e[3] * .08);
+    const p = at(.1, .55, .13, 1.92); x.fillStyle = '#4a4038'; x.fillRect(...p); const o = at(.27, 1.57, .43, 1.73); x.fillStyle = '#6d6a63'; x.fillRect(...o); x.fillStyle = '#e4dcc4'; x.beginPath(); x.arc(o[0] + o[2] / 2, o[1] + o[3] / 2, Math.min(o[2], o[3]) * .36, 0, 7); x.fill();
+    return [...S, [...v, .03], [...e, .08], [...p, .03], [...o, .1]]; },
+  2(x, w, h, R) { // patched sheets, four to a course
+    const out = []; x.fillStyle = '#3a2416'; x.fillRect(0, 0, w, h); const N = Math.max(1, Math.round(w / .5)), W = w / N;
+    for (let c = 0; c < N; c++) { const cut = [0, h * (.36 + R() * .12), h * (.68 + R() * .1), h]; for (let k = 0; k < 3; k++) { const r = [Math.max(0, c * W - R() * .05), cut[k], 0, cut[k + 1] - cut[k]]; r[2] = Math.min(w, (c + 1) * W + .02) - r[0]; const kind = c % 4 === 1 && k < 2 ? 'zinc' : R.of(['rust', 'rust', 'brown', 'amber', 'zinc']); PEN.sheet(x, ...r, kind, R); out.push([...r, .015 + R() * .045]); } }
+    return out; },
+  3(x, w, h, R) { // spray-painted plywood boards side by side
+    const out = [], N = Math.max(1, Math.round(w / .85)), W = w / N, INK = ['#e8458f', '#36b3ae', '#f0862a', '#f3c838', '#6b41a6', '#d5342f', '#4c8fd6', '#efe6d2'];
+    for (let c = 0; c < N; c++) { const top = R() * h * .07, X = c * W, H = h - top, u = Math.min(W, H); PEN.area(x, X, 0, W, h, () => {
+      x.fillStyle = '#a9713c'; x.fillRect(X, 0, W, h); for (let k = 0; k < 40; k++) { x.fillStyle = `rgba(${R.of(['80,48,22', '205,150,92'])},${R.in(.08, .3)})`; x.fillRect(X + R() * W, 0, R.in(.004, .02), h); }
+      const P = [...INK].sort(() => R() - .5), blob = (n, a, b, r, f) => { x.beginPath(); for (let k = 0; k <= n * 8; k++) { const t = k / (n * 8) * Math.PI * 2, q = r * (1 + .28 * Math.sin(t * n + a * 9)); x.lineTo(a + Math.cos(t) * q, b + Math.sin(t) * q * .85); } x.closePath(); x.fillStyle = f; x.fill(); };
+      x.lineJoin = x.lineCap = 'round'; for (let k = 0; k < 12; k++) { x.globalAlpha = .85; blob(3 + k % 3, X + R() * W, top + R() * H, u * R.in(.16, .4), P[k % 5]); } x.globalAlpha = 1;
+      for (let k = 0; k < 3; k++) { // fat outlined letters, the way a tag is painted: pale halo, black line, bright fill, a shine on top
+        const word = R.of(['OKE', 'ZEN', 'RSO', 'BAO', 'SKY', 'NOVA', 'ECHO', 'RUN', 'DUSK', 'MOB']), z = H * R.in(.27, .34); x.save(); x.translate(X + W / 2, top + H * (.19 + k * .31)); x.rotate(R.in(-.2, .2)); x.transform(1, 0, R.in(-.25, .1), 1, 0, 0); x.scale(1, z); x.font = '800 1px "Hanken Grotesk",Impact,sans-serif'; x.textBaseline = 'middle'; const L = x.measureText(word).width, q = W * R.in(.88, 1.05) / L; x.scale(q, 1); let a = -L / 2;
+        const C = [...word].map((c, n) => { const o = {c, a, y: (n % 2 ? .09 : -.05) + R.in(-.03, .03), f: P[4 + (k + n % 2) % 4]}; a += x.measureText(c).width; return o; }); for (const [lw, st] of [[.34, k % 2 ? '#f4ead6' : P[k]], [.2, '#17130f']]) { x.lineWidth = lw; x.strokeStyle = st; for (const o of C) x.strokeText(o.c, o.a, o.y); }
+        for (const o of C) { x.lineWidth = .07; x.strokeStyle = x.fillStyle = o.f; x.fillText(o.c, o.a, o.y); x.strokeText(o.c, o.a, o.y); } x.fillStyle = 'rgba(255,255,255,.75)'; for (const o of C) x.fillRect(o.a + .12, o.y - .27, .12, .045); x.restore(); }
+      for (let k = 0; k < 4; k++) { const a = X + W * R.in(.15, .85), b = top + H * R.in(.08, .92), r = u * R.in(.07, .13), v = Math.floor(R() * 3); x.strokeStyle = R.of(['#fff', '#17130f', '#17130f']); x.lineWidth = u * .026; x.beginPath(); if (v === 0) for (let t = 0; t < 14; t += .3) x.lineTo(a + Math.cos(t) * r * t / 14, b + Math.sin(t) * r * t / 14); else if (v === 1) for (let t = 0; t < 4; t++) { const g = t * Math.PI / 4; x.moveTo(a - Math.cos(g) * r, b - Math.sin(g) * r); x.lineTo(a + Math.cos(g) * r, b + Math.sin(g) * r); } else [[-.4, -1.3], [.3, -.3], [-.2, -.1], [.5, 1.3]].forEach(([p, q]) => x.lineTo(a + p * r, b + q * r)); x.stroke(); }
+      for (let k = 0; k < 5; k++) { x.fillStyle = R.of(P); x.fillRect(X + R() * W, top + H * R.in(.3, .8), .012, R.in(.08, .3)); }
+    }); out.push([X + .006, top, W - .012, H, R() * .03]); }
+    return out; },
+  4(x, w, h, R) { x.fillStyle = '#a39c8c'; x.fillRect(0, 0, w, h); PEN.grime(x, w, h, R, 14, '60,50,38'); for (let k = 0; k < 20 * w; k++) PEN.stain(x, R() * w, R() * h, R.in(.02, .12), '205,198,180', R.in(.1, .4)); },
+  5(x, w, h, R) { x.clearRect(0, 0, w, h); x.fillStyle = 'rgba(38,48,36,.55)'; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(16,22,16,.95)'; x.lineWidth = .008; x.beginPath(); for (let a = -h; a < w; a += .05) { x.moveTo(a, 0); x.lineTo(a + h, h); x.moveTo(a + h, 0); x.lineTo(a, h); } x.stroke(); for (let k = 0; k < 22 * w * h; k++) PEN.stain(x, R() * w, R() * h, R.in(.05, .25), R.of(['24,34,24', '70,84,58', '12,16,12']), R.in(.2, .7)); }
+};
+const wear = (w, h) => art(`worn|${r2(w)}|${r2(h)}`, w, h, x => { const R = dice(5); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); for (let k = 0; k < 22 * w * h; k++) PEN.stain(x, R() * w, R() * h, R.in(.1, .5), R.of(['196,184,158', '170,156,130', '225,216,196']), R.in(.1, .32)); for (let k = 0; k < 5 * w; k++) PEN.run(x, R() * w, h * R.in(0, .8), R.in(.01, .05), h * R.in(.1, .4), '96,84,64', R.in(.1, .4)); for (let k = 0; k < 14 * w * h; k++) { x.fillStyle = `rgba(84,72,54,${R.in(.2, .6)})`; x.fillRect(R() * w, R() * h, R.in(.01, .05), R.in(.004, .014)); } for (let k = 0; k < 6 * w; k++) PEN.stain(x, R() * w, h, R.in(.04, .16), '70,60,46', R.in(.2, .5)); });
 
 /* ---------- projection: each projector is a light that throws a picture, so box edges cast true shadows ---------- */
 const beams = []; let beamKey = '';
@@ -384,7 +473,7 @@ const lip = all => { const v = Math.max(0, ...S.items.filter(i => (all || (edges
 const stand = k => {
   const {w, d} = S.room, f = Math.min(lip() + 1.2, d - 1), b = d - 1, c = (f + b) / 2, side = Math.max(0, w / 2 - 1), q = k === 'me' && watcher();
   eye = {spot: q || k !== 'me' ? k : 'mid', ...(q ? {x: q.x, y: q.y, z: q.z} : {x: k === 'left' ? -side : k === 'right' ? side : 0, y: 0, z: k === 'front' ? f : k === 'back' ? b : c})};
-  const t = new T.Vector3(0, Math.min(S.room.h * .4, 1.9), Math.min(1.5, eye.z / 3)), e = new T.Vector3(eye.x, eye.y + EYES, eye.z); const C = S.items.filter(i => i.type === 'boxes' && i.bend > 0 && !i.hidden); if (C.length) t.set(C.reduce((a, i) => a + i.x, 0) / C.length, 1.9, C.reduce((a, i) => a + i.z, 0) / C.length); // a curved stage can sit off to one side: look at it
+  const t = new T.Vector3(0, Math.min(S.room.h * .4, 1.9), Math.min(1.5, eye.z / 3)), e = new T.Vector3(eye.x, eye.y + EYES, eye.z); const C = S.items.filter(i => !i.hidden && (i.type === 'boxes' ? i.bend > 0 : i.type === 'screen' && Math.abs(i.r) > 45)); if (C.length) t.set(C.reduce((a, i) => a + i.x, 0) / C.length, 1.9, C.reduce((a, i) => a + i.z, 0) / C.length); // a curved stage or a turned screen can sit off to one side: look at it
   if (eye.y && Math.hypot(t.x - eye.x, t.z - eye.z) < 1.5) t.set(-t.x, 1.2, d); else if (eye.y && !C.length) t.set(0, 1.2, eye.z > d / 2 ? 0 : d); // someone up on the stage looks out at the room, someone up at the back looks at the stage
   cam.position.copy(e); ctl.target.copy(e).addScaledVector(t.sub(e).normalize(), .02);
 };
@@ -408,7 +497,8 @@ const go = v => {
   ortho.zoom = 1;
   if (v === 'eye') stand(eye.spot || 'mid');
   else { ctl.target.copy(c); cam.position.copy(c); if (v === 'front') cam.position.z += 100; if (v === 'side') cam.position.x += 100; if (v === 'plan') cam.position.y += 100;
-    if (v === '3d') { const k = Math.max(1, 1.15 / (box.clientWidth / box.clientHeight || 1)); if (d > w * 1.5) { ctl.target.set(0, h * .3, d * .45); cam.position.set(Math.max(w, d * .6) * k, d * .7 * k, d * (.45 + .75 * k)); } else { ctl.target.set(0, h * .4, d * .17); cam.position.set(w * .42 * k, Math.max(h * 1.12, w * .34) * k, d * .17 + Math.max(w, d * .7) * .86 * k); } } }
+    const q = S.items.find(i => i.type === 'screen' && !i.hidden && Math.abs(i.r) > 45 && Math.abs(i.r) < 135), n = q && Math.sign(Math.sin(q.r * Math.PI / 180)); // a screen on a side wall: open on its front
+    if (v === '3d') { const k = Math.max(1, 1.15 / (box.clientWidth / box.clientHeight || 1)); if (q) { ctl.target.set(-n * w * .1, h * .3, d * .45); cam.position.set(n * w * .72 * k, h * 1.5 * k, d * (.45 + .45 * k)); } else if (d > w * 1.5) { ctl.target.set(0, h * .3, d * .45); cam.position.set(Math.max(w, d * .6) * k, d * .7 * k, d * (.45 + .75 * k)); } else { ctl.target.set(0, h * .4, d * .17); cam.position.set(w * .42 * k, Math.max(h * 1.12, w * .34) * k, d * .17 + Math.max(w, d * .7) * .86 * k); } } }
   sun.castShadow = !flat; S.items.forEach(i => i.type === 'canopy' && build(i)); size(); ctl.update(); for (const b of $('views').children) if (b.dataset.v) b.setAttribute('aria-pressed', b.dataset.v === v);
   pov();
 };
@@ -533,12 +623,13 @@ const chrome = () => {
   $('checks').replaceChildren(...bad.slice(0, 8).map(([i, t]) => el('p', {className: 'bad', textContent: t + '.'})));
 };
 const field = (id, text, val, set, o = {}) => {
+  if (o.options) { const n = el('select', {id, disabled: !!o.off}, ...o.options.map((t, k) => el('option', {value: k + 1, textContent: t}))); n.sync = () => { n.value = val(); }; n.sync(); n.onchange = () => { set(+n.value); commit(); }; return el('label', {}, text, n); }
   const n = el('input', {id, type: o.type || 'number', value: val()}); if (n.type === 'number') Object.assign(n, {step: o.step || .1, inputMode: 'decimal'}); if (o.min !== undefined) n.min = o.min; if (o.max !== undefined) n.max = o.max; if (n.type === 'text') n.maxLength = 60;
   n.disabled = !!o.off; n.sync = () => { if (document.activeElement !== n) n.value = val(); };
   n.oninput = () => { let v = n.value; if (n.type === 'number') { v = parseFloat(v); if (!isFinite(v) || v < (o.min ?? -300) || v > (o.max ?? 300)) return; } set(v); };
   n.onchange = () => { n.value = val(); commit(); }; return el('label', {}, text, n);
 };
-const sync = () => { document.querySelectorAll('#edit input').forEach(n => n.sync?.()); facts(); };
+const sync = () => { document.querySelectorAll('#edit input,#edit select').forEach(n => n.sync?.()); facts(); };
 const facts = () => {
   const i = cur(), p = $('facts'); if (!i || !p) return; const top = i.y + i.h, out = [`Top edge ${m(top)} off the floor, ${(top / PERSON).toFixed(1)} times the 1.6 m person.`];
   if (SCREENS[i.type]) { const c = cabs(i); out.push(`About ${c.n} half-metre LED cabinets, ${c.px} × ${c.py} pixels${i.type === 'tower' ? ' across its full outline' : ''}.`); } if (i.type === 'projector') { const W = i.dist / i.ratio; out.push(`Throws an image ${m(W)} wide and ${m(W * 9 / 16)} high (16:9).`); } if (i.type === 'boxes') { const p = packed(i), H = hidden(i); out.push(`${p.L.length} closed boxes in ${sizes(i).size} sizes. Fronts sit within ${cm(p.rel)} cm of each other.${opening(i) ? ' No picture is thrown into the opening.' : ''}`); if (H) out.push(`With ${H.name}, a box edge hides at most ${cm(H.worst)} cm of picture beside it.${H.worst > .1 ? ' That is enough to break up the picture: lower the depth range.' : ''}`); }
@@ -579,7 +670,7 @@ const editor = () => {
     el('h2', {textContent: 'Position in metres'}), el('div', {className: 'grid two'},
       field('f-x', 'Right of centre', () => r2(i.x), shift(v => i.x = v), {off: L}), field('f-z', 'Gap to back wall', () => r2(edges(i).z0), shift(v => i.z += v - edges(i).z0), {off: L}),
       field('f-y', 'Height off floor', () => r2(i.y), shift(v => i.y = v), {min: 0, max: 60, off: L}), field('f-r', 'Turn (°)', () => i.r, live(v => { spin(pose(i), v - i.r); i.r = v; }), {min: -360, max: 360, step: 5, off: L}),
-      ...(t.extra || []).map(([k, x, a, z, s]) => field('f-' + k, x, () => i[k], live(v => i[k] = s === 1 && k === 'n' ? Math.round(v) : v), {min: a, max: z, step: s, off: L})),
+      ...(t.extra || []).map(([k, x, a, z, s, , options]) => field('f-' + k, x, () => i[k], live(v => i[k] = s === 1 && k === 'n' ? Math.round(v) : v), {min: a, max: z, step: s, off: L, options})),
       ...(i.type === 'person' ? [] : [field('f-color', 'Colour', () => i.color, live(v => i.color = v), {type: 'color', off: L})])),
     el('div', {className: 'acts'}, b('Centre it', centre, {disabled: L}), b('Rest on what’s below', () => tweak(rest), {disabled: L}), b('Copy', copy), b('Mirror copy', mirror), more(), ...(i.type === 'block' ? [b('Make it cardboard', card, {id: 'b-card', disabled: L})] : []), b(L ? 'Unlock' : 'Lock', () => { i.locked = !L; mark(); editor(); commit(); }), ...(row(i).length ? [b('Split the row', () => { const g = i.g; for (const j of S.items) if (j.g === g) delete j.g; editor(); commit(); })] : []), b('Delete', del, {disabled: L})));
   facts();
@@ -650,7 +741,7 @@ const picture = async () => {
   gl.setPixelRatio(Math.min(2, devicePixelRatio)); sel = s; mark(); const r = await give(slug() + '-' + (view === 'eye' ? 'audience' : view) + '.png', await new Promise(r => c.toBlob(r, 'image/png'))); toast(r === 'ok' ? 'Picture of this view saved.' : 'The picture wasn’t saved.');
 };
 const kit = () => {
-  const G = new Map(); for (const i of S.items) if (!i.hidden && !i.venue && !['person', 'crowd', 'pillar', 'fixture'].includes(i.type)) { const n = SCREENS[i.type] ? `${cabs(i).n} cabinets, ${cabs(i).px} × ${cabs(i).py} px` : i.type === 'projector' ? `Throw ratio ${i.ratio}, image ${m(i.dist / i.ratio)} wide` : '', k = [TYPES[i.type].label, r2(i.w), r2(i.h), r2(i.d), n].join('|'), g = G.get(k) || {q: 0, t: TYPES[i.type].label, s: `${r2(i.w)} × ${r2(i.h)} × ${r2(i.d)}`, n, a: []}; g.q++; g.a.push(i.name); G.set(k, g); }
+  const G = new Map(); for (const i of S.items) if (!i.hidden && !i.venue && !['person', 'crowd', 'pillar', 'fixture'].includes(i.type)) { const n = SCREENS[i.type] ? `${cabs(i).n} cabinets, ${cabs(i).px} × ${cabs(i).py} px` : i.type === 'projector' ? `Throw ratio ${i.ratio}, image ${m(i.dist / i.ratio)} wide` : i.type === 'scenery' ? LOOKS[Math.round(i.look) - 1] : '', k = [TYPES[i.type].label, r2(i.w), r2(i.h), r2(i.d), n].join('|'), g = G.get(k) || {q: 0, t: TYPES[i.type].label, s: `${r2(i.w)} × ${r2(i.h)} × ${r2(i.d)}`, n, a: []}; g.q++; g.a.push(i.name); G.set(k, g); }
   const B = new Map(); for (const i of S.items) if (!i.hidden && i.type === 'boxes') for (const [k, q] of sizes(i)) { const b = B.get(k) || {q: 0, a: new Set()}; b.q += q; b.a.add(i.name); B.set(k, b); }
   const rows = [...G.values()].map(g => [g.q, g.t, g.s, g.n, [...new Set(g.a)].join(', ')]).concat([...B].sort((a, b) => b[1].q - a[1].q).map(([k, b]) => [b.q, 'Cardboard box', k.split(' × ').map(v => v / 100).join(' × '), 'Closed, plain side out', [...b.a].join(', ')])), H = ['Qty', 'Item', 'Width × height × depth (m)', 'Each', 'Used for'], tsv = [H, ...rows].map(r => r.join('\t')).join('\n');
   const tr = (r, t) => el('tr', {}, ...r.map(c => el(t, {textContent: c}))), area = el('textarea', {value: tsv, readOnly: true, hidden: true});
@@ -680,7 +771,7 @@ const start = hot => {
   $('name').oninput = e => { S.name = e.target.value || 'Stage'; }; $('name').onchange = () => { commit(); $('name').value = S.name; };
   $('many').onclick = () => several(!many); $('all').onclick = everything;
   $('undo').onclick = () => step(past, future); $('redo').onclick = () => step(future, past); $('save').onclick = save; $('open').onclick = () => $('file').click(); $('file').onchange = e => { read(e.target.files[0]); e.target.value = ''; }; $('pic').onclick = () => gl && picture(); $('kit').onclick = kit;
-  $('new').onclick = () => { const b = (t, f, c = '') => el('button', {textContent: t, className: c, onclick: () => { $('dlg').close(); saved = null; swap(f(), 'New design started. Undo brings back the last one.'); }}); dialog('Start a new design', [el('p', {textContent: 'Your current design is replaced. Save it to a file first if you want to keep it.'})], [b('Cardboard stage', cardboard, 'main'), b('Portal stage layout', portal), b('Evolve Arts studio', studio), b('Caliente Mega Room', caliente), b('PORT37', port37), b('Curved stage in PORT37', port37stage), b('Empty room', blank)]); };
+  $('new').onclick = () => { const b = (t, f, c = '') => el('button', {textContent: t, className: c, onclick: () => { $('dlg').close(); saved = null; swap(f(), 'New design started. Undo brings back the last one.'); }}); dialog('Start a new design', [el('p', {textContent: 'Your current design is replaced. Save it to a file first if you want to keep it.'})], [b('Cardboard stage', cardboard, 'main'), b('Portal stage layout', portal), b('Evolve Arts studio', studio), b('Caliente Mega Room', caliente), b('PORT37', port37), b('Curved stage in PORT37', port37stage), b('Shack and screen in PORT37', port37set), b('Empty room', blank)]); };
   for (const b of $('tabs').children) b.onclick = () => tab(b.dataset.t);
   addEventListener('dragover', e => { e.preventDefault(); box.classList.add('drop'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) box.classList.remove('drop'); }); addEventListener('drop', e => { e.preventDefault(); box.classList.remove('drop'); read(e.dataTransfer.files[0]); });
   addEventListener('keydown', e => {
