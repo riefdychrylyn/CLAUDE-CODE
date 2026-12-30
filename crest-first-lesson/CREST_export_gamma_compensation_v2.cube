@@ -1,5 +1,8 @@
-TITLE "Export gamma compensation (Premiere 2.4 viewer -> QuickTime 1.96)"
+TITLE "CREST_export_gamma_compensation"
 LUT_3D_SIZE 33
+DOMAIN_MIN 0.0 0.0 0.0
+DOMAIN_MAX 1.0 1.0 1.0
+
 0.000000 0.000000 0.000000
 0.014354 0.000000 0.000000
 0.033540 0.000000 0.000000
