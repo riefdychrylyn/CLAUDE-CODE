@@ -95,7 +95,7 @@ const caliente = () => { // Caliente Mega Room, Midland House, Singapore: Green 
 
 const port37 = () => { // PORT37, 37 Keppel Road #04-01D, Singapore. Sizes are the venue's own technical brief and as-built floor plan (11 Sep 2026); heights of fixtures are read from its photos. The LED wall is the back wall. X is metres from the left wall, Z from the LED wall
   const W = 15.2, D = 9, H = 5.5, M = 2.6, U = 2.4, O = '#d4552d', items = [make('person', {name: '1.6 m person', x: .75, z: 4})];
-  const add = (type, name, w, h, d, X, y, Z, color, o = {}) => items.push(make(type, {name, w, h, d, x: r2(X - W / 2), y, z: Z, color, locked: true, venue: true, ...o})), fx = (...a) => add('fixture', ...a);
+  const add = (type, name, w, h, d, X, y, Z, color, o = {}) => items.push(make(type, {name, w, h, d, x: r2(X - W / 2), y, z: Z, color, locked: true, venue: true, skin: 'p37/' + name.split(' (')[0].toLowerCase().replace(/[^a-z0-9]+/g, '-'), ...o})), fx = (...a) => add('fixture', ...a);
   add('led', 'House LED wall (7.04 × 2.4 m)', 7.04, 2.4, .1, 8.35, .2, .22, '#dfe9ee', {pitch: 1.9});
   fx('High windows', 11.7, 1.9, .06, 9.25, 2.62, .03, '#22282b'); fx('Back exit door', 1, 2.1, .06, 2.61, 0, .03, '#3b3f3e'); fx('Exit sign', .35, .15, .06, 2.61, 2.25, .03, '#19c37d');
   fx('Foyer (outside the room)', 3.72, U, 2.85, 1.86, 0, 7.575, '#e9e7e1'); fx('Foyer wall', 2, U, .65, 1, 0, 5.825, '#e9e7e1'); fx('Drinks fridges', 1.5, 2, .6, 2.75, 0, 5.83, '#141413');
@@ -110,7 +110,7 @@ const port37 = () => { // PORT37, 37 Keppel Road #04-01D, Singapore. Sizes are t
   // hanging rails and folding arms: heights measured across four of the venue's photos, good to about 10 cm. Nothing here is from the brief, so tape-measure it
   for (const [n, X, Z, w, y, r] of [['front', 8, 1.4, 4.1, 3.94, 0], ['rear', 8, 5.05, 4.1, 3.94, 0], ['left', 6.1, 3.22, 3.65, 3.94, 90], ['right', 9.77, 3.22, 3.65, 3.94, 90], ['inner 1', 7.87, 3.07, 2.95, 4.06, 0], ['inner 2', 7.87, 3.67, 2.95, 4.06, 0]]) fx(`Hanging rail, ${n} (about 4 m up)`, w, .06, .06, X, y, Z, '#1d1d1c', {r});
   [[6.83, 1.4, 3.35], [8.68, 1.4, 3.35], [7.1, 3.07, 3.65], [7.8, 3.07, 3.65], [6.8, 3.67, 3.6], [8.85, 3.67, 3.75], [6.66, 5.05, 3.35], [9.3, 5.05, 3.3]].forEach(([X, Z, y], k) => fx(`Folding arm ${k + 1}`, .3, r2((k > 1 && k < 6 ? 4.06 : 3.94) - y), .3, X, y, Z, '#1d1d1c', {locked: false}));
-  return {name: 'PORT37 (from the venue’s plan)', room: {w: W, d: D, h: H}, guests: 100, snap: .1, items};
+  return {name: 'PORT37 (from the venue’s plan)', room: {w: W, d: D, h: H}, guests: 100, snap: .1, skin: 'port37', items};
 };
 
 const port37stage = () => { // a quarter circle of cardboard in PORT37, from the house LED wall round to the right mezzanine. Black boxes, never lit, to 1.65 m, so guests can stand right against it, then two curved blocks lit from 1.65 to 3.85 m, one projector each. Nobody goes on the mezzanine: the VJ stands on the floor inside a 1 × 1 m tower that carries both projectors
@@ -140,25 +140,25 @@ const port37set = () => { // the shack and billboard from the user's photo of PO
   items.find(i => i.type === 'led').color = '#121416'; // the house LED wall is off
   const arm = items.find(i => i.name === 'Folding arm 8'); arm.x = .8; arm.name = 'Folding arm 8, slid clear of the beam';
   add('person', {name: '1.6 m person', x: 1.55, z: 5.55, r: -104});
-  add('scenery', {name: 'Shack 07-B, painted concrete', ...on(1.015, -.16), w: 2.03, h: 1.92, d: .42, look: 1, seed: 7, g: 'shack'}); add('scenery', {name: 'Shack 07-B, rusty sheets', ...on(3.04, -.15), w: 2.02, h: 1.92, d: .6, look: 2, seed: 5, g: 'shack'});
-  add('block', {name: 'Ledge under the screen', ...on(2, -.1), y: 1.92, w: 4.2, h: .16, d: .62, color: '#5b5146'});
-  add('screen', {name: 'Projection screen', ...on(1.99, .01), y: 2.21, w: 3.66, h: 1.41, d: .05, color: '#e6dcc6', worn: 2}); add('scenery', {name: 'Screen frame', ...on(1.99, .02), y: 2.08, w: 3.92, h: 1.67, d: .12, look: 4, seed: 3});
+  add('scenery', {name: 'Shack 07-B, painted concrete', skin: 'set/shack-a', ...on(1.015, -.16), w: 2.03, h: 1.92, d: .42, look: 1, seed: 7, g: 'shack'}); add('scenery', {name: 'Shack 07-B, rusty sheets', skin: 'set/shack-b', ...on(3.04, -.15), w: 2.02, h: 1.92, d: .6, look: 2, seed: 5, g: 'shack'});
+  add('block', {name: 'Ledge under the screen', skin: 'set/ledge', ...on(2, -.1), y: 1.92, w: 4.2, h: .16, d: .62, color: '#5b5146'});
+  add('screen', {name: 'Projection screen', skin: 'set/screen', ...on(1.99, .01), y: 2.21, w: 3.66, h: 1.41, d: .05, color: '#e6dcc6', worn: 2}); add('scenery', {name: 'Screen frame', skin: 'set/frame', ...on(1.99, .02), y: 2.08, w: 3.92, h: 1.67, d: .12, look: 4, seed: 3});
   add('scenery', {name: 'Netting, by the LED wall', ...on(-.3, -.5), w: .7, h: 3.9, d: .2, look: 5, seed: 2}); add('scenery', {name: 'Netting, above the screen', ...on(1.1, -.3), y: 3.3, w: 2.4, h: .75, d: .2, look: 5, seed: 6});
-  add('scenery', {name: 'Graffiti boards behind the rail', x: -.1, y: 2.62, z: 6.6, r: 180, w: 6.8, h: 1.55, d: .08, look: 3, seed: 11});
-  add('block', {name: 'Pallet stack', x: 1.55, z: 8.05, w: 1.7, h: .95, d: 1, color: '#9a7a58'}); add('block', {name: 'Flight case', x: -1.6, z: 8.45, w: 1.3, h: .5, d: .5, color: '#1d1d1c'});
+  add('scenery', {name: 'Graffiti boards behind the rail', skin: 'set/boards', x: -.1, y: 2.62, z: 6.6, r: 180, w: 6.8, h: 1.55, d: .08, look: 3, seed: 11});
+  add('block', {name: 'Pallet stack', skin: 'set/pallets', x: 1.55, z: 8.05, w: 1.7, h: .95, d: 1, color: '#9a7a58'}); add('block', {name: 'Flight case', skin: 'set/case', x: -1.6, z: 8.45, w: 1.3, h: .5, d: .5, color: '#1d1d1c'});
   // not in the photo: one projector square on to the screen at the 6.3 m minimum, on the VJ's 1 × 1 m tower
   const lens = on(1.99, 6.335), Y = 3, D = Y - 2.915, back = on(1.99, 6.585); add('projector', {name: 'Projector, for the screen', ...back, y: Y - .1, r: 76, ratio: 1.36, dist: n4(Math.hypot(6.3, D)), tilt: n4(Math.atan2(D, 6.3) * 180 / Math.PI)});
   const tx = n4(lens.x - .55), tz = lens.z; for (const [n, a, b] of [['1', -.45, -.45], ['2', .45, -.45], ['3', -.45, .45], ['4', .45, .45]]) add('truss', {name: `Tower leg ${n}`, x: n4(tx + a), z: n4(tz + b), w: .1, h: 2.8, d: .1}); for (const [n, b] of [['front', -.45], ['back', .45]]) add('truss', {name: `Tower top, ${n}`, x: tx, z: n4(tz + b), y: 2.8, w: 1, h: .1, d: .1});
   add('booth', {name: 'VJ table', x: n4(tx + .3), z: tz, w: .7, h: 1, d: .3, r: 90}); add('person', {name: '1.6 m VJ', x: n4(tx - .1), z: tz, r: 90});
   add('crowd', {name: 'Guests, facing the screen', x: .1, z: 3.6, w: 5.2, d: 3.6, n: 55, hidden: true}); add('crowd', {name: 'Guests, under the mezzanine', x: -1.2, w: 4.2, d: 1.4, z: 7.3, n: 25, hidden: true});
-  return {...S37, name: 'Shack and screen in PORT37', guests: 100, items};
+  return {...S37, name: 'Shack and screen in PORT37', guests: 100, photo: true, items};
 };
 
 /* ---------- reading a saved design ---------- */
 const num = (v, a, b, def) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : def;
 const clean = s => {
   if (!s || typeof s !== 'object' || !Array.isArray(s.items) || !s.room) throw Error('not a design');
-  const R = s.room, o = {name: String(s.name || 'Stage').slice(0, 80), room: {w: num(R.w, 2, 200, 16), d: num(R.d, 2, 200, 20), h: num(R.h, 2, 60, 5)}, guests: num(s.guests, 0, 20000, 200), snap: num(s.snap, 0, 1, .1), items: []};
+  const R = s.room, o = {name: String(s.name || 'Stage').slice(0, 80), room: {w: num(R.w, 2, 200, 16), d: num(R.d, 2, 200, 20), h: num(R.h, 2, 60, 5)}, guests: num(s.guests, 0, 20000, 200), snap: num(s.snap, 0, 1, .1), items: []}; if (typeof s.skin === 'string' && /^[a-z0-9]{1,20}$/.test(s.skin)) o.skin = s.skin; if (s.photo === true) o.photo = true; // skin: the photo textures that fit this room
   for (const i of s.items.slice(0, 600)) {
     if (!i || !Object.hasOwn(TYPES, i.type)) continue;
     const t = TYPES[i.type], n = make(i.type);
@@ -168,7 +168,7 @@ const clean = s => {
     if (!t.fixed) { n.w = num(i.w, .02, 200, t.w); n.d = num(i.d, .02, 200, t.d); if (!t.flat) n.h = num(i.h, .02, 60, t.h); }
     for (const e of t.extra || []) n[e[0]] = num(i[e[0]], e[2], e[3], e[5]);
     if (/^#[0-9a-f]{6}$/i.test(i.color)) n.color = i.color;
-    if (typeof i.g === 'string' && i.g) n.g = i.g.slice(0, 40); n.hidden = !!i.hidden; n.locked = !!i.locked; if (i.venue === true) n.venue = true; if (i.clear === true) n.clear = true; // venue: part of the building, so left out of the kit list
+    if (typeof i.g === 'string' && i.g) n.g = i.g.slice(0, 40); n.hidden = !!i.hidden; n.locked = !!i.locked; if (i.venue === true) n.venue = true; if (typeof i.skin === 'string' && i.skin) n.skin = i.skin.slice(0, 60); if (i.clear === true) n.clear = true; // venue: part of the building, so left out of the kit list
     o.items.push(n);
   }
   return o;
@@ -242,6 +242,19 @@ const packed = i => {
   return {L: out, none, rel: L ? rel : 0, deep: Math.max(.05, i.d - (L ? rel : 0) - .05)};
 };
 const cm = v => Math.round(v * 100), sizes = i => { const p = packed(i), M = new Map(); for (const b of p.L) { const k = `${cm(b.w)} × ${cm(b.h)} × ${cm(p.deep)}`; M.set(k, (M.get(k) || 0) + 1); } return M; };
+/* photo look: the venue's photos wrapped onto the room and the set. Only while the room keeps the size the photos were fitted to */
+const SKINS = window.PORTAL_SKINS || {}, PIX = new Map(), FACES = ['px', 'nx', 'py', 'ny', 'pz', 'nz'];
+const skin = () => { const k = S.photo && (view === '3d' || view === 'eye') && S.skin && SKINS[S.skin]; // plans and elevations stay plain, so they read clearly
+  return k && ['w', 'd', 'h'].every(a => Math.abs(k.dims[a] - S.room[a]) < .01) ? k : null; };
+const pix = k => { let t = PIX.get(k); if (!t) { t = new T.TextureLoader().load('data:image/jpeg;base64,' + SKINS[S.skin].tex[k], draw); t.anisotropy = 8; PIX.set(k, t); } return t; };
+const pmat = (k, o = {}) => new T.MeshBasicMaterial({map: pix(k), color: show ? 0x4a4a4a : 0xffffff, ...o});
+const dress = (g, i) => { // swap the plain faces of a venue or set piece for what the photos show there
+  const sk = skin(); if (!sk || !i.skin || i.hidden) return; const has = FACES.map(f => sk.tex[i.skin + ':' + f] ? i.skin + ':' + f : '');
+  if (!has.some(Boolean)) { if (/leg|rail-|stairs|landing/.test(i.skin) && i.skin.startsWith('p37/') && !/hanging/.test(i.skin)) g.traverse(o => o.isMesh && [].concat(o.material).forEach(m => m.color.set(sk.steel).multiplyScalar(show ? .3 : 1))); return; }
+  const flat = new T.Color(sk.flat[has.find(Boolean)]).multiplyScalar(show ? .22 : .8), old = g.children.filter(o => o.isMesh || o.isLineSegments);
+  for (const o of old) { g.remove(o); o.geometry.dispose(); [].concat(o.material).forEach(m => m.dispose()); }
+  cube(g, i.w, i.h, i.d, 0, 0, 0, has.map(k => k ? pmat(k) : new T.MeshBasicMaterial({color: flat})));
+};
 const BUILD = {
   boxes(g, i) {
     const own = i.color.toLowerCase() !== TYPES.boxes.color, tint = k => mat(new T.Color(i.color).multiplyScalar(k)), rear = own ? tint(.6) : mat('#5d4427'), dark = new T.Color(i.color).getHSL({}).l < .2, p = packed(i), kraft = own ? tint(.92) : mat('#b98a54'), o = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), [kraft, kraft, kraft, kraft, mat(i.color), kraft], p.L.length), M = new T.Matrix4(), c = new T.Color(), e = [], f = .004;
@@ -302,7 +315,7 @@ const BUILD = {
   },
   barrier(g, i) { const c = mat(i.color); cube(g, i.w, .05, .05, 0, i.h - .05, i.d / 2 - .03, c); cube(g, i.w, .03, i.d, 0, 0, 0, c); const n = clamp(Math.round(i.w / .15), 1, 200); for (let k = 0; k <= n; k++) cube(g, .02, i.h - .05, .02, (i.w - .02) * (k / n - .5), 0, i.d / 2 - .03, c); proxy(g, i); },
   block(g, i) { BUILD.any(g, i); const e = noPick(new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(i.w, i.h, i.d)), new T.LineBasicMaterial({color: show ? 0x77776f : 0x2a2a28}))); e.position.y = i.h / 2; g.add(e); },
-  fixture(g, i) { if (!i.clear) return BUILD.any(g, i); cube(g, i.w, i.h, i.d, 0, 0, 0, mat(i.color, {transparent: true, opacity: .4, depthWrite: false})).castShadow = false; }, // clear: a deck overhead, drawn see-through so the floor under it stays visible
+  fixture(g, i) { if (!i.clear || skin()) return BUILD.any(g, i); cube(g, i.w, i.h, i.d, 0, 0, 0, mat(i.color, {transparent: true, opacity: .4, depthWrite: false})).castShadow = false; }, // clear: a deck overhead, drawn see-through so the floor under it stays visible
   screen(g, i) { cube(g, i.w, i.h, i.d, 0, 0, 0, i.worn >= 1.5 ? [0, 1, 2, 3, 4, 5].map(k => mat(i.color, k === 4 ? {map: wear(i.w, i.h)} : {})) : mat(i.color)); },
   scenery(g, i) { // white leaves the paint as it is; any other colour tints it
     const look = clamp(Math.round(i.look), 1, LOOKS.length), key = [look, i.seed, r2(i.w), r2(i.h)].join('|'); let P = PARTS.get(key); const map = art(key, i.w, i.h, x => { P = FACE[look](x, i.w, i.h, dice(i.seed)) || []; PARTS.set(key, P); }), side = c => mat(new T.Color(c).multiply(new T.Color(i.color)));
@@ -333,7 +346,7 @@ const grow = (p, f) => { // scale round the shared middle, or each on its spot; 
 const place = i => { const g = meshes.get(i.id); if (g) { g.position.set(i.x, i.y, i.z); g.rotation.y = i.r * Math.PI / 180; } };
 const build = i => {
   let g = meshes.get(i.id); if (g) free(g); else { g = new T.Group(); g.userData.id = i.id; meshes.set(i.id, g); stage.add(g); }
-  if (!i.hidden) (BUILD[i.type] || BUILD.any)(g, i);
+  if (!i.hidden) { (BUILD[i.type] || BUILD.any)(g, i); if (i.skin && i.type !== 'led') dress(g, i); }
   place(i); if (i.type === 'crowd' && view === 'eye') elbow(); draw();
 };
 
@@ -343,12 +356,16 @@ const buildRoom = () => {
   free(roomG); const {w, d, h} = S.room, dark = getComputedStyle(document.documentElement).colorScheme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme:dark)').matches);
   const wall = show ? '#1b1b1a' : dark ? '#4a4a47' : '#f3f3f0', fl = show ? '#242422' : dark ? '#3d3d3a' : '#c9c9c4', ln = show ? 0x3a3a37 : dark ? 0x64645f : 0xa9a9a3;
   scene.background = new T.Color(show ? '#0d0d0c' : css($('view')));
-  const o = noPick(new T.Mesh(new T.BoxGeometry(w, h, d), [0, 1, 2, 3, 4, 5].map(k => mat(k === 3 ? fl : wall, {side: T.BackSide})))); o.position.set(0, h / 2, d / 2); o.receiveShadow = true; roomG.add(o);
+  const sk = skin(), pb = $('photo'); if (pb) { pb.hidden = !(S.skin && SKINS[S.skin]); pb.setAttribute('aria-pressed', !!S.photo); }
+  if (sk) { // each wall, the floor and the ceiling as the photos show them; seen from inside only, as the plain room is
+    for (const f of sk.room) { const q = k => f.o.map((a, n) => a + (k & 1 ? f.u[n] : 0) + (k & 2 ? f.v[n] : 0)), G = new T.BufferGeometry(); G.setAttribute('position', new T.Float32BufferAttribute([0, 1, 2, 3].flatMap(q), 3)); G.setAttribute('uv', new T.Float32BufferAttribute([0, 1, 1, 1, 0, 0, 1, 0], 2)); G.setIndex([0, 2, 1, 1, 2, 3]); roomG.add(noPick(new T.Mesh(G, pmat(f.k)))); }
+    const sh = noPick(new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new T.ShadowMaterial({opacity: .3}))); sh.position.set(0, .004, d / 2); sh.receiveShadow = true; roomG.add(sh);
+  } else { const o = noPick(new T.Mesh(new T.BoxGeometry(w, h, d), [0, 1, 2, 3, 4, 5].map(k => mat(k === 3 ? fl : wall, {side: T.BackSide})))); o.position.set(0, h / 2, d / 2); o.receiveShadow = true; roomG.add(o); }
   const p = [], e = .008; // one-metre grid: floor from the centre line and back wall, back wall from the floor
   for (let x = -Math.floor(w / 2); x <= w / 2; x++) p.push(x, e, 0, x, e, d, x, 0, e, x, h, e);
   for (let z = 0; z <= d; z++) p.push(-w / 2, e, z, w / 2, e, z);
   for (let y = 0; y <= h; y++) p.push(-w / 2, y, e, w / 2, y, e);
-  roomG.add(segs(p, ln)); roomG.add(segs([0, e * 2, 0, 0, e * 2, d], show ? 0x7a7a74 : dark ? 0x9a9a94 : 0x7d7d77));
+  if (!sk) roomG.add(segs(p, ln)); if (!sk) roomG.add(segs([0, e * 2, 0, 0, e * 2, d], show ? 0x7a7a74 : dark ? 0x9a9a94 : 0x7d7d77));
   const b = new T.EdgesGeometry(new T.BoxGeometry(w, h, d).translate(0, h / 2, d / 2)); roomG.add(noPick(new T.LineSegments(b, new T.LineBasicMaterial({color: show ? 0x55554f : 0x8a8a84}))));
   amb.intensity = show ? .28 : .78; sun.intensity = show ? .12 : .42; beamKey = '';
   const R = Math.max(w, d) * .75; sun.position.set(w * .35, h + R, d * .9); sun.target.position.set(0, 0, d / 2);
@@ -491,14 +508,14 @@ const pov = () => {
 };
 const crowdOn = () => { const L = S.items.filter(i => i.type === 'crowd'), on = L.some(i => !i.hidden); if (!L.length) { const f = lip(true) + 1.5, D = Math.max(2, S.room.d - f - 1); const i = make('crowd', {w: Math.max(2, S.room.w - 3), d: r2(D), z: r2(f + D / 2), n: clamp(S.guests || 200, 1, 1000)}); S.items.push(i); build(i); } else for (const i of L) { i.hidden = on; build(i); } list(); commit(); pov(); };
 const go = v => {
-  view = v; const {w, d, h} = S.room, flat = v === 'front' || v === 'side' || v === 'plan'; cam = flat ? ortho : persp; persp.fov = v === 'eye' ? 65 : 45; ctl.object = cam;
+  const was = skin(); view = v; if (was !== skin()) { S.items.forEach(build); buildRoom(); } const {w, d, h} = S.room, flat = v === 'front' || v === 'side' || v === 'plan'; cam = flat ? ortho : persp; persp.fov = v === 'eye' ? 65 : skin() ? 58 : 45; ctl.object = cam;
   const c = new T.Vector3(0, h / 2, d / 2); ctl.enableZoom = v !== 'eye'; ctl.enablePan = v !== 'eye'; ctl.enableRotate = !flat;
   ctl.mouseButtons.LEFT = flat ? T.MOUSE.PAN : T.MOUSE.ROTATE; ctl.touches.ONE = flat ? T.TOUCH.PAN : T.TOUCH.ROTATE; ctl.maxPolarAngle = v === '3d' ? Math.PI * .54 : Math.PI; ctl.rotateSpeed = v === 'eye' ? -.4 : 1;
   ortho.zoom = 1;
   if (v === 'eye') stand(eye.spot || 'mid');
   else { ctl.target.copy(c); cam.position.copy(c); if (v === 'front') cam.position.z += 100; if (v === 'side') cam.position.x += 100; if (v === 'plan') cam.position.y += 100;
     const q = S.items.find(i => i.type === 'screen' && !i.hidden && Math.abs(i.r) > 45 && Math.abs(i.r) < 135), n = q && Math.sign(Math.sin(q.r * Math.PI / 180)); // a screen on a side wall: open on its front
-    if (v === '3d') { const k = Math.max(1, 1.15 / (box.clientWidth / box.clientHeight || 1)); if (q) { ctl.target.set(-n * w * .1, h * .3, d * .45); cam.position.set(n * w * .72 * k, h * 1.5 * k, d * (.45 + .45 * k)); } else if (d > w * 1.5) { ctl.target.set(0, h * .3, d * .45); cam.position.set(Math.max(w, d * .6) * k, d * .7 * k, d * (.45 + .75 * k)); } else { ctl.target.set(0, h * .4, d * .17); cam.position.set(w * .42 * k, Math.max(h * 1.12, w * .34) * k, d * .17 + Math.max(w, d * .7) * .86 * k); } } }
+    if (v === '3d') { const k = Math.max(1, 1.15 / (box.clientWidth / box.clientHeight || 1)), sk = skin(); if (sk) { const a = q ? q.r * Math.PI / 180 : 0; ctl.target.set(q ? q.x : 0, q ? Math.min(q.y + q.h / 2, 1.9) : h * .35, q ? q.z : d / 2); if (q) cam.position.set(clamp(q.x + Math.sin(a) * 5.8, .6 - w / 2, w / 2 - .6), 1.7, clamp(q.z + Math.cos(a) * 5.8 + 2.6, .6, d - .6)); else cam.position.set(sk.cam.x, sk.cam.y, sk.cam.z); } /* photo look: start inside the room, on the floor, facing the screen; with no screen, where the photo was taken */ else if (q) { ctl.target.set(-n * w * .1, h * .3, d * .45); cam.position.set(n * w * .72 * k, h * 1.5 * k, d * (.45 + .45 * k)); } else if (d > w * 1.5) { ctl.target.set(0, h * .3, d * .45); cam.position.set(Math.max(w, d * .6) * k, d * .7 * k, d * (.45 + .75 * k)); } else { ctl.target.set(0, h * .4, d * .17); cam.position.set(w * .42 * k, Math.max(h * 1.12, w * .34) * k, d * .17 + Math.max(w, d * .7) * .86 * k); } } }
   sun.castShadow = !flat; S.items.forEach(i => i.type === 'canopy' && build(i)); size(); ctl.update(); for (const b of $('views').children) if (b.dataset.v) b.setAttribute('aria-pressed', b.dataset.v === v);
   pov();
 };
@@ -678,7 +695,7 @@ const editor = () => {
 const list = () => $('list').replaceChildren(...S.items.map(i => { const n = el('button', {className: 'n', textContent: i.name, title: i.name, onclick: e => { many || e.shiftKey || e.metaKey || e.ctrlKey ? toggle(i.id) : choose(i.id); document.querySelector(`#list [data-id="${i.id}"]`)?.focus({preventScroll: true}); }}); n.dataset.id = i.id; n.setAttribute('aria-pressed', i.id === sel || also.has(i.id));
   const v = el('button', {className: 'v', textContent: i.hidden ? 'Show' : 'Hide', onclick: () => { i.hidden = !i.hidden; build(i); if (i.hidden && also.size && picked().includes(i)) toggle(i.id); pov(); list(); commit(); }}); v.setAttribute('aria-label', v.textContent + ' ' + i.name); return el('li', {className: i.hidden ? 'off' : ''}, n, v); }));
 const roomPanel = () => {
-  const R = k => v => { S.room[k] = v; buildRoom(); size(); };
+  const R = k => v => { const was = skin(); S.room[k] = v; if (was !== skin()) S.items.forEach(build); buildRoom(); size(); };
   $('roomf').replaceChildren(field('r-w', 'Width (m)', () => S.room.w, R('w'), {min: 2, max: 200, step: .5}), field('r-d', 'Depth (m)', () => S.room.d, R('d'), {min: 2, max: 200, step: .5}), field('r-h', 'Ceiling (m)', () => S.room.h, R('h'), {min: 2, max: 60}));
   $('roomg').replaceChildren(field('r-g', 'Guests', () => S.guests, v => S.guests = Math.round(v), {min: 0, max: 20000, step: 10}), field('r-s', 'Snap to (m), 0 is off', () => S.snap, v => S.snap = v, {min: 0, max: 1, step: .05}));
 };
@@ -756,6 +773,7 @@ const start = hot => {
   for (const [k, t] of SPOTS) { const b = el('button', {textContent: t, onclick: () => { if (k === 'me' && !watcher()) return toast('There’s no yellow person showing. Add one first.'); stand(k); ctl.update(); pov(); }}); b.dataset.s = k; $('povs').append(b); }
   $('povs').append(el('button', {textContent: 'Step closer', onclick: () => walk(.5, 0)}), el('button', {textContent: 'Step back', onclick: () => walk(-.5, 0)}), el('button', {id: 'crowdb', textContent: 'Crowd', onclick: crowdOn}));
   const sl = el('button', {id: 'showl', textContent: 'Show lighting', onclick: () => { show = !show; sl.setAttribute('aria-pressed', show); $('casts').hidden = !show; S.items.forEach(build); buildRoom(); mark(); }}); sl.setAttribute('aria-pressed', false); $('views').append(sl);
+  $('views').append(el('button', {id: 'photo', textContent: 'Photo look', hidden: true, onclick: () => { S.photo = !S.photo; if (view === '3d') go('3d'); S.items.forEach(build); buildRoom(); mark(); }}));
   $('casts').append(...[['tunnel', 'Tunnel'], ['grid', 'Test grid'], ['off', 'No picture']].map(([k, t]) => { const b = el('button', {textContent: t, onclick: () => { shown = k; for (const q of $('casts').children) q.setAttribute('aria-pressed', q === b); S.items.filter(i => i.type === 'projector').forEach(build); draw(); }}); b.setAttribute('aria-pressed', k === shown); return b; }));
   let old = null; try { old = JSON.parse(localStorage.getItem(KEY)); } catch {}
   try { const d = hot?.d || old?.d; if (d) { S = clean(JSON.parse(d)); saved = (hot?.d ? hot : old).saved ?? null; const o = hot?.d ? hot : old; solo = !o.whole; by = {m: num(o.by?.m, .01, 20, .5), a: num(o.by?.a, 1, 180, 15), s: num(o.by?.s, 1, 100, 10)}; } } catch { S = portal(); }
